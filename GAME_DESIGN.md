@@ -57,6 +57,34 @@ Each tank has one blocking ability, one attack move and an ultimate. The block c
 | Goliath Beetle | **Ground Pound** | **Bulwark:** a planted guard that blocks everything from one direction | **Titan Stance:** plants itself with a glowing shell, forcing the boss to target it while it takes much less damage. Needs tuning. |
 | Roly-Poly | **Roll Over** | **Curl Up:** a full guard held over a downed friend | **Fortress Ball:** curls into a big armored ball and rolls over minions. Teammates can hop on and ride, protected. |
 
+### Front liners
+
+| Front liner | Attack move (locked) | Second ability (locked) | Ultimate |
+|---|---|---|---|
+| Praying Mantis (duelist) | **Scythe Slash:** a quick three-hit combo | **Poised Strike:** braces briefly; if attacked, dodges and hits back hard | **Thousand Cuts:** locks onto one enemy and slashes it rapidly for a few seconds |
+| Stag Beetle (grappler) | **Pincer Grab:** pins an enemy or minion | **Fling:** throws what it's holding, damaging what it hits | **Titan Throw:** hurls something huge at the boss for one heavy hit |
+| Hornet (berserker) | **Sting Rush:** a fast charge that stabs the first enemy hit | **Frenzy:** attacks faster the lower its health gets | **War Buzz:** for a short time, every hit heals the Hornet |
+
+### Spider (support, still brainstorming)
+
+- **Web Trap** (ultimate idea): throws a giant web that sticks or slows enemies so the team can pile on.
+
+### Combos
+
+- Combos are mainly for front liners. Other roles can have them too.
+- Players **unlock combos by leveling up**, and a short card shows how to do each one.
+
+| Front liner | Combo | Result |
+|---|---|---|
+| Praying Mantis | Hit, hit, Scythe Slash | Spinning finisher |
+| Praying Mantis | Poised Strike counter, then Scythe Slash | Lunging flurry |
+| Stag Beetle | Hit, then Pincer Grab | Longer stun |
+| Stag Beetle | Fling right after a grab | The thrown target explodes on impact |
+| Hornet | Two hits, then Sting Rush | Piercing dash |
+| Hornet | Sting Rush while Frenzy is active | Leaves a stinging trail |
+
+Suggestions for other roles, not yet decided: tanks chain a hit into a block for a counter-bash, and healers land a hit then heal for a bonus pulse.
+
 ### Ladybug (healer)
 
 **Spot Burst:** heals in a ring. How the healing is split depends on the Ladybug's own HP.
