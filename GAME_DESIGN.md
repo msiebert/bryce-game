@@ -41,6 +41,18 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 - Each loadout has **one ultimate**.
 - Players make their pick on the select screen, before the game starts.
 
+## Combat mechanics
+
+- **Breakable weak points:** combos can crack a boss's shell or legs.
+- **Dodge:** every bug has a dodge roll. Nimble bugs like the Praying Mantis get fancier dodges (longer, briefly invulnerable, or with a counter). Heavy bugs like the Goliath Beetle get a short shoulder-shift.
+- **Team combos:** different roles hit the same target in sequence, such as a Mantis strike, a tank shield, then a Firefly stun. The team gets a damage bonus and an on-screen callout.
+
+**Scope:** no more new mechanics for now, so the tutorial stays short. The focus is on the bugs. Better mechanics can be added later.
+
+## Tutorial
+
+The game should have a tutorial, and it shouldn't be too long.
+
 ## Champion abilities
 
 In progress.
