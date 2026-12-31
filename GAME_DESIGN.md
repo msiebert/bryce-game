@@ -39,6 +39,19 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 - Each loadout has **one ultimate**.
 - Players make their pick on the select screen, before the game starts.
 
+## Champion abilities
+
+In progress.
+
+### Ladybug (healer)
+
+**Spot Burst:** heals in a ring. How the healing is split depends on the Ladybug's own HP.
+
+- **Above half HP:** more of the healing goes to teammates, since the Ladybug is basically fine.
+- **Below half HP:** the Ladybug also heals herself, so teammates get less.
+
+Suggestion, not yet decided: shift the split gradually as HP drops, instead of switching sharply at half.
+
 ## Scoring
 
 At the end, the game shows how many points each player got.
