@@ -32,6 +32,19 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 - All abilities run on **time-based cooldowns**.
 - Items and stats **reduce cooldowns** or **make abilities stronger**.
 
+## Scoring
+
+At the end, the game shows how many points each player got.
+
+- One point system where useful actions earn points, so support players can compete with damage dealers.
+- Tracks damage, and also teamwork such as healing and assists.
+
+Suggestions, not yet decided:
+
+- Also score shielding, damage blocked, helpful buffs and saving allies.
+- Weight points by role, so a lot of healing is worth as much as a lot of damage.
+- Award titles such as Best Guardian or Hive Hero.
+
 ## Ideas not yet decided
 
 Suggestions from brainstorming, to keep or drop.
