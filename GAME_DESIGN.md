@@ -32,6 +32,13 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 - All abilities run on **time-based cooldowns**.
 - Items and stats **reduce cooldowns** or **make abilities stronger**.
 
+## Ability loadouts
+
+- **2 basic abilities are locked** to the bug.
+- The **3rd basic ability** is picked from a shared set that every bug has access to.
+- Each loadout has **one ultimate**.
+- Players make their pick on the select screen, before the game starts.
+
 ## Scoring
 
 At the end, the game shows how many points each player got.
@@ -75,3 +82,5 @@ Suggestions from brainstorming, to keep or drop.
 - Is the home being defended the bugs' own colony, the house, or both?
 - Is there a basic attack in addition to the 4 abilities?
 - How do abilities map to controller buttons?
+- What abilities are in the shared set, and how many are there?
+- Is each bug's ultimate locked, or can players choose it?
