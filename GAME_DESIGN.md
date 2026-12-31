@@ -27,7 +27,8 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 
 ## Characters and abilities
 
-- Characters play like MOBA champions, on foot. There are **no vehicles or rides**, unlike Kirby Air Ride.
+- Characters play like MOBA champions, on foot. There are **no vehicles**, unlike Kirby Air Ride. Riding only happens through abilities, such as the Roly-Poly's ultimate.
+- Downed players can be **revived** by teammates.
 - Each character has **4 abilities**: 3 regular and 1 ultimate.
 - Every character also has a **basic attack** on its own button, so everyone (healers too) can do some damage. Each bug's attack has its own flavor, such as a Ladybug bonk or a Rhino Beetle headbutt.
 - All abilities run on **time-based cooldowns**.
@@ -43,6 +44,18 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 ## Champion abilities
 
 In progress.
+
+The planned roster is **12 bugs, 3 in each of 4 roles:** tanks, healers, front liners and supports.
+
+### Tanks
+
+Each tank has one blocking ability, one attack move and an ultimate. The block can shield a downed teammate while others revive them.
+
+| Tank | Attack move (locked) | Block (locked) | Ultimate |
+|---|---|---|---|
+| Rhino Beetle | **Horn Charge** | **Shell Guard:** a front shield held over a downed ally | **Stampede:** sprints in a straight line, unstoppable, knocking enemies aside and shrugging off hits. Can carry the boss's attention with it. |
+| Goliath Beetle | **Ground Pound** | **Bulwark:** a planted guard that blocks everything from one direction | **Titan Stance:** plants itself with a glowing shell, forcing the boss to target it while it takes much less damage. Needs tuning. |
+| Roly-Poly | **Roll Over** | **Curl Up:** a full guard held over a downed friend | **Fortress Ball:** curls into a big armored ball and rolls over minions. Teammates can hop on and ride, protected. |
 
 ### Ladybug (healer)
 
