@@ -45,6 +45,21 @@ Suggestions, not yet decided:
 - Weight points by role, so a lot of healing is worth as much as a lot of damage.
 - Award titles such as Best Guardian or Hive Hero.
 
+## End-of-round titles
+
+Players also get fun, playful titles at the end of a round. These aren't only about who did best.
+
+Title ideas, not yet decided:
+
+| Title | Awarded for |
+|---|---|
+| Ambulance | Most healing |
+| Doormat | Taking the most hits |
+| Dung Beetle | Hoarding the most loot |
+| Cicada | The most ability spam |
+| Mosquito | Stealing the most last hits |
+| Moth | Dying near the light the most |
+
 ## Ideas not yet decided
 
 Suggestions from brainstorming, to keep or drop.
