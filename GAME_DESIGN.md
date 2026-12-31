@@ -29,6 +29,7 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 
 - Characters play like MOBA champions, on foot. There are **no vehicles or rides**, unlike Kirby Air Ride.
 - Each character has **4 abilities**: 3 regular and 1 ultimate.
+- Every character also has a **basic attack** on its own button, so everyone (healers too) can do some damage. Each bug's attack has its own flavor, such as a Ladybug bonk or a Rhino Beetle headbutt.
 - All abilities run on **time-based cooldowns**.
 - Items and stats **reduce cooldowns** or **make abilities stronger**.
 
@@ -93,7 +94,6 @@ Suggestions from brainstorming, to keep or drop.
 
 - What is the game called?
 - Is the home being defended the bugs' own colony, the house, or both?
-- Is there a basic attack in addition to the 4 abilities?
 - How do abilities map to controller buttons?
 - What abilities are in the shared set, and how many are there?
 - Is each bug's ultimate locked, or can players choose it?
