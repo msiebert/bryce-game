@@ -53,6 +53,16 @@ In progress.
 
 Suggestion, not yet decided: shift the split gradually as HP drops, instead of switching sharply at half.
 
+### Firefly (airborne support)
+
+A flying support that attacks from the air and helps the team, rather than healing or tanking.
+
+- **Basic attack:** a quick bolt of light from the air.
+- **Glow Mark** (locked): tags an enemy so it takes extra damage from the whole team.
+- **Lantern Trail** (locked): dashes through the air, leaving a glowing path that speeds up allies who touch it.
+- **Flash Nova** (ultimate): a burst of light that stuns nearby enemies and briefly makes the team's attacks hit harder.
+- **Flying:** dodges ground attacks but is weak to anti-air attacks.
+
 ## Scoring
 
 At the end, the game shows how many points each player got.
