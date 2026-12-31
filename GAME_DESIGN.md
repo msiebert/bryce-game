@@ -1,0 +1,49 @@
+# Game Design Notes
+
+Working notes from brainstorming. There is no title yet.
+
+## Overview
+
+A co-op 3D game for up to 4 players, mixing the loop of Kirby Air Ride with the character play of a MOBA.
+
+- **Engine:** Godot 4
+- **Players:** up to 4, local split screen
+- **Input:** controller support
+- **Style:** co-op; players work together
+
+## Theme: Bug Backyard
+
+Players are bugs defending their home against a mythical enemy. It is a race against time: the bugs gather strength before the threat arrives.
+
+**Why this theme:** it allows a lot of variety in both playable characters and bosses.
+
+**Bosses** are things like anthropomorphic seasons (an autumn spirit, a winter storm spirit) or something like a big dog.
+
+## Match structure
+
+1. **Pick a character.** Each player chooses a bug at the start.
+2. **Gathering phase (5 to 7 minutes).** Players explore a small to medium map, defeat minions to level up, and collect loot and resources to improve their character.
+3. **Boss fight.** All players are brought into the same fight and try to beat the boss together.
+
+## Characters and abilities
+
+- Characters play like MOBA champions, on foot. There are **no vehicles or rides**, unlike Kirby Air Ride.
+- Each character has **4 abilities**: 3 regular and 1 ultimate.
+- All abilities run on **time-based cooldowns**.
+- Items and stats **reduce cooldowns** or **make abilities stronger**.
+
+## Ideas not yet decided
+
+Suggestions from brainstorming, to keep or drop.
+
+- **Champions:** beetle (tank), dragonfly (nimble), spider (poison), mantis (assassin), ladybug (healer)
+- **Bosses:** Frost Queen, Autumn Wraith, Storm Giant, hornet queen, giant spider, lawnmower
+- **Minions and loot:** aphids and mold as minions; nectar and bottle caps as loot
+- **Boss variety:** each match picks a different boss
+
+## Open questions
+
+- What is the game called?
+- Is the home being defended the bugs' own colony, the house, or both?
+- Is there a basic attack in addition to the 4 abilities?
+- How do abilities map to controller buttons?
