@@ -168,6 +168,24 @@ static func _boiling_shot(p, target: Node3D) -> void:
 					e.take_hit(p.info.shot * 0.6 * p.power_scale(), p), 0.1)
 
 
+## A blade of wind that cuts through everything in a line.
+static func _flying_scythe(p) -> void:
+	var world: Node = p.get_parent()
+	var from: Vector3 = p.position
+	var way: Vector3 = p.forward()
+	var yaw: float = p.facing
+	var cut := {}
+	for i in 6:
+		var z := zone(p, from, 0.1, 0.06 * i + 0.01, 99.0, Color.TRANSPARENT)
+		z.on_end = func(_z: Node) -> void:
+			var at := floor_spot(p, from + way * (1.0 + i * 2.4))
+			Fx.swipe(world, at, yaw, 3.0, Color(0.6, 1.0, 0.6))
+			for e in enemies_within(p, at, 1.9):
+				if not cut.has(e.get_instance_id()):
+					cut[e.get_instance_id()] = true
+					e.take_hit(60.0 * p.power_scale(), p, true)
+
+
 static func _scald(p, ability: Dictionary, combo: String) -> void:
 	var world: Node = p.get_parent()
 	var target := aim_enemy(p, ability.reach)
@@ -259,10 +277,12 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				Fx.burst(world, to + Vector3(0, 0.5, 0), Color(0.55, 0.52, 0.5), 20, 4.0)
 				sfx.play("boulder"), 6.0)
 		"slash":
-			var target := aim_enemy(p, ability.reach + 1.0)
+			var target := aim_enemy(p, 14.0 if combo == "wave" else ability.reach + 1.0)
 			if target:
 				p.face(target.position)
-			if combo == "spin":
+			if combo == "wave":
+				_flying_scythe(p)
+			elif combo == "spin":
 				Fx.ring(world, p.position, 4.5, Color(0.7, 1.0, 0.4))
 				hit_area(p, p.position, 4.5, 55.0, true)
 			elif combo == "flurry":
@@ -284,6 +304,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				return false
 			p.flurry_target = target
 			p.flurry = 12
+			p.flurry_finale = combo == "finale"
 			p.flurry_timer = 0.0
 			p.invulnerable = maxf(p.invulnerable, 1.2)
 		"scald":
@@ -315,7 +336,10 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			Fx.lob(world, chest, ally.position + Vector3(0, 1, 0), Color(0.5, 0.95, 1.0), 0.6, 0.45, func() -> void:
 				if is_instance_valid(ally):
 					ally.heal(amount, p)
-					if combo == "pulse":
+					if combo == "dew":
+						var pool := zone(p, ally.position, 3.5, 5.0, 0.6, Color(0.5, 0.95, 1.0, 0.4))
+						pool.on_tick = _heal_tick(p, 7.0)
+					elif combo == "pulse":
 						for a in allies_within(p, ally.position, 5.0):
 							a.heal(amount * 0.4, p)
 						Fx.ring(world, ally.position, 5.0, Color(0.4, 1.0, 0.6))
@@ -324,17 +348,26 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			var target := aim_enemy(p, ability.reach)
 			if target:
 				p.face(target.position)
-			for i in 12:
-				var a := randf_range(-0.5, 0.5)
+			var around := combo == "burst"  # sprays every way at once, and sticks
+			if around:
+				Fx.ring(world, p.position, ability.reach, Color(0.95, 0.25, 0.2))
+			for i in (28 if around else 12):
+				var a := randf_range(-PI, PI) if around else randf_range(-0.5, 0.5)
 				Fx.lob(world, chest, p.position + p.forward().rotated(Vector3.UP, a) * ability.reach, Color(0.85, 0.15, 0.12), 0.25, 0.22, func() -> void: pass, 0.3)
 			for e in p.game.targets():
 				var offset := flat(e.position - p.position)
-				if offset.length() <= ability.reach + e.radius and offset.normalized().dot(p.forward()) > 0.7:
+				if offset.length() <= ability.reach + e.radius and (around or offset.normalized().dot(p.forward()) > 0.7):
 					e.slow(3.0)
-					e.take_hit(ability.dmg * p.power_scale(), p)
+					if around:
+						e.stun(1.2)
+					e.take_hit(ability.dmg * (1.5 if around else 1.0) * p.power_scale(), p, around)
 			sfx.play("spray")
 		"lucky":
 			_lucky(p, ability)
+			if combo == "luckyday":
+				for a in allies_within(p, p.position, ability.radius):
+					a.shield_time = maxf(a.shield_time, 3.0)
+					Fx.text(world, a.position, "LUCKY!", Color(1.0, 0.45, 0.4), 80)
 		"honey":
 			var to := aim_ground(p, ability.reach)
 			var z := zone(p, to, ability.radius, ability.dur, 0.6, Color(1.0, 0.72, 0.1, 0.45))
@@ -661,6 +694,13 @@ static func flurry_hit(p) -> void:
 	Fx.swipe(p.get_parent(), p.position, p.facing + randf_range(-0.6, 0.6), 3.5, Color(0.8, 1.0, 0.5))
 	p.game.sfx.play("slash", randf_range(0.95, 1.25))
 	target.take_hit(p.ability_list[3].dmg * p.power_scale(), p, p.flurry == 0)
+	if p.flurry == 0 and p.flurry_finale:
+		Fx.ring(p.get_parent(), p.position, 6.0, Color(0.7, 1.0, 0.4), 0.6)
+		Fx.burst(p.get_parent(), p.position + Vector3(0, 1.2, 0), Color(0.8, 1.0, 0.5), 24, 5.0)
+		for i in 4:
+			Fx.swipe(p.get_parent(), p.position, p.facing + i * PI / 2.0, 5.0, Color(0.8, 1.0, 0.5))
+		hit_area(p, p.position, 6.0, 80.0, true)
+		p.game.sfx.play("hit_heavy")
 
 
 static func dash_step(p, delta: float) -> void:

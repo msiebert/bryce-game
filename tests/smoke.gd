@@ -319,6 +319,29 @@ func _teammates() -> void:
 	for mate in mates:
 		roles[Data.BUGS[mate.bug].role] = true
 	check(mates.size() == 4 - game.pads.size() and roles.size() == mates.size(), "teammates bring different roles")
+	var pick: Dictionary = game.menus.picks[0]
+	await _tap(0, "confirm")
+	await _tap(0, "confirm")
+	check(pick.step == 2 and not pick.ready, "player 1 goes on to pick the teammates")
+	var was: String = game.helper_picks()[0].bug
+	await _tap(0, "right")
+	var now: String = game.helper_picks()[0].bug
+	check(now != was, "a teammate's bug can be changed")
+	await _tap(0, "confirm")
+	await _tap(0, "down")
+	check(pick.step == 3 and game.helper_picks()[0].bug == now, "picking the next one leaves the first alone")
+	await _tap(0, "back")
+	check(pick.step == 2, "back returns to the teammate before")
+	game.helpers = 0
+	await _tap(0, "left")
+	check(pick.step == 1, "no teammates, nothing to pick")
+	game.helpers = 3
+	game.next_boss = "chicken"
+	for i in 4:
+		await _tap(0, "confirm")
+	check(game.state != "select" and game.players.size() == 4 and game.players[1].bug_id == now, "the match starts with the teammates picked")
+	game.helper_choice = ["", "", ""]
+	await _combos()
 	game.next_boss = "dog"
 	game.start_match([{"bug": "mantis", "shared": 0}, {"bug": "ladybug", "shared": 0, "cpu": true}, {"bug": "stag", "shared": 1, "cpu": true}, {"bug": "firefly", "shared": 0, "cpu": true}])
 	check(game.players[0].camera != null and game.players.slice(1).all(func(m) -> bool: return m.camera == null), "one human gets the whole screen")
@@ -356,6 +379,63 @@ func _teammates() -> void:
 	game.pads = everyone
 	game.to_title()
 	await frames(2)
+
+
+## Each Mantis and Ladybug combo goes off, and does what its card says.
+func _combos() -> void:
+	game.next_boss = ""
+	var winters := 0
+	for i in 4000:
+		winters += int(game._pick_boss() == "winter")
+	check(absf(winters / 4000.0 - 0.25) < 0.04, "winter comes a quarter of the time (%d in 4000)" % winters)
+	game.next_boss = "dog"
+	for id in ["mantis", "ladybug"]:
+		game.start_match([{"bug": id, "shared": 0}, {"bug": "rhino", "shared": 0, "cpu": true}])
+		game.event_timer = 999.0
+		game.wave_timer = 999.0
+		game.ambient_timer = 999.0
+		var p = game.players[0]
+		var friend = game.players[1]
+		p.combos_known = 4
+		check(p.combo_cards().size() == 4, id + " has four combos")
+		var orders: Array = [["basic", "basic", 0], ["countered", 0], ["dodge", 0], [0, "basic", 3]] if id == "mantis" else [["basic", 0], ["basic", "basic", 1], [1, 0], [0, 3]]
+		var names: Array = ["spin", "flurry", "wave", "finale"] if id == "mantis" else ["pulse", "burst", "dew", "luckyday"]
+		for n in 4:
+			for e in game.enemies.duplicate():
+				e.queue_free()
+			game.enemies.clear()
+			p.position = Vector3(18, 0, 0)
+			p.yaw = 0.0
+			p.facing = 0.0
+			friend.position = p.position + Vector3(3, 0, 2)
+			p.invulnerable = 99.0
+			friend.invulnerable = 99.0
+			friend.hp = friend.max_hp * 0.3
+			var far = game.spawn_enemy("grub", p.position + Vector3(0, 0, -11 if names[n] == "wave" else -2.5))
+			far.hp = 9000.0
+			far.max_hp = 9000.0
+			p.chain.clear()
+			p.ult_charge = 1.0
+			var made: int = p.score.combos
+			for step in orders[n]:
+				p.cooldowns = [0.0, 0.0, 0.0, 0.0]
+				if step is int:
+					check(p.try_ability(step), "%s: %s can be cast" % [id, names[n]])
+				elif step == "basic":
+					p._basic()
+				elif step == "dodge":
+					p._dodge(Vector3.ZERO)
+				else:
+					p.chain.append({"what": step, "time": 3.0})
+				await frames(3)
+			check(p.score.combos == made + 1, "%s: %s counts as one combo" % [id, names[n]])
+			if names[n] == "luckyday":
+				check(friend.shield_time > 2.0, "a lucky day shields friends")
+			await frames(90)
+			if names[n] in ["wave", "burst", "finale"]:
+				check(far.hp < 9000.0, "%s hurts" % names[n])
+	game.next_boss = ""
+	game.to_title()
 
 
 ## Every season has both layers of its music, in step, going round for ever.

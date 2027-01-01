@@ -11,7 +11,7 @@ var game: Node
 var screen := ""
 var root: Control
 var cursor := 0
-var picks := []  # per joined pad: {bug, shared, ready, step: 0 bug or 1 extra move, look: move being read}
+var picks := []  # per joined pad: {bug, shared, ready, step: 0 bug, 1 extra move, 2 and up computer teammates, look: move being read}
 var pauser
 var _dirty := true
 
@@ -142,8 +142,15 @@ func _choose(item: String) -> void:
 			_adjust(item, 1)
 
 
+## Computer teammates waiting to be picked. Player 1 does that.
+func mates_to_pick(index: int) -> int:
+	return game.helper_picks().size() if index == 0 and not game.tutorial_pending else 0
+
+
 func _handle_select(pad, index: int) -> void:
 	var pick: Dictionary = picks[index]
+	# There may be fewer teammates than a moment ago, if somebody joined.
+	pick.step = mini(pick.step, 1 + mates_to_pick(index))
 	if pad.pressed("ult") and not game.tutorial_pending and picks.size() < 4:
 		game.helpers = (mini(game.helpers, 4 - picks.size()) + 1) % (5 - picks.size())
 		game.sfx.play("ok")
@@ -155,8 +162,8 @@ func _handle_select(pad, index: int) -> void:
 	if pad.pressed("back"):
 		if pick.ready:
 			pick.ready = false
-		elif pick.step == 1:
-			pick.step = 0
+		elif pick.step > 0:
+			pick.step -= 1
 		else:
 			game.to_title()
 			return
@@ -173,9 +180,19 @@ func _handle_select(pad, index: int) -> void:
 			pick.shared = posmod(pick.shared + signi(turn + look), Data.SHARED.size())
 			game.sfx.play("move")
 		if pad.pressed("confirm"):
-			pick.ready = true
-			game.sfx.play("ok")
-			game.try_start()
+			_next_step(pick, index)
+		return
+	if pick.step > 1:
+		var slot: int = pick.step - 2
+		var id: String = game.helper_picks()[slot].bug
+		turn += look + 3 * (int(pad.pressed("down")) - int(pad.pressed("up")))
+		if turn != 0:
+			id = Data.BUG_ORDER[posmod(Data.BUG_ORDER.find(id) + turn, Data.BUG_ORDER.size())]
+			game.helper_choice[slot] = id
+			game.sfx.play("move")
+		if pad.pressed("confirm"):
+			game.helper_choice[slot] = id  # so later picks don't change it
+			_next_step(pick, index)
 		return
 	# Left and right go through every bug; up and down jump to another class.
 	turn += 3 * (int(pad.pressed("down")) - int(pad.pressed("up")))
@@ -189,6 +206,30 @@ func _handle_select(pad, index: int) -> void:
 	if pad.pressed("confirm"):
 		pick.step = 1
 		game.sfx.play("ok")
+
+
+func _next_step(pick: Dictionary, index: int) -> void:
+	game.sfx.play("ok")
+	if pick.step <= mates_to_pick(index):
+		pick.step += 1
+	else:
+		pick.ready = true
+		game.try_start()
+
+
+## The combos of whoever paused, with the level that unlocks each.
+func _combo_list() -> String:
+	var index: int = game.pads.find(pauser)
+	if index < 0 or index >= game.players.size():
+		return ""
+	var p = game.players[index]
+	var cards: Array = p.combo_cards()
+	if cards.is_empty():
+		return ""
+	var text := "\n\nYOUR COMBOS"
+	for i in cards.size():
+		text += "\n%s%s" % ["" if p.combos_known > i else "(level %d)  " % (2 * i + 2), cards[i]]
+	return text
 
 
 func _build() -> void:
@@ -213,7 +254,7 @@ func _build() -> void:
 			root.add_child(select)
 			UI.full(select)
 		"pause":
-			_build_list("Paused  (P%d)" % (game.pads.find(pauser) + 1), "Up/down to choose, left/right to change")
+			_build_list("Paused  (P%d)" % (game.pads.find(pauser) + 1), "Up/down to choose, left/right to change" + _combo_list())
 		"results":
 			_build_results()
 

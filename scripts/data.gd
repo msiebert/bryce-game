@@ -124,6 +124,7 @@ const DIFFICULTY := {
 }
 
 # boss ratings out of 10
+const WINTER_CHANCE := 0.25  # the other bosses share the rest equally
 const BOSS_ORDER := ["winter", "autumn", "dog", "mower", "chicken"]
 const BOSSES := {
 	"winter": {"name": "Winter Storm Spirit", "health": 8.0, "speed": 5.0, "damage": 7.0,

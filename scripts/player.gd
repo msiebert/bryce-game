@@ -98,6 +98,7 @@ var stance_time := 0.0
 var ball_time := 0.0
 var flurry := 0
 var flurry_timer := 0.0
+var flurry_finale := false  # ends in a blast
 var flurry_target: Node3D
 var dash_data := {}
 var held_enemy: Node3D
@@ -394,6 +395,10 @@ func try_ability(slot: int) -> bool:
 	var bonus := _combo_for(ability.kind)
 	if not Abilities.cast(self, ability, bonus):
 		return false
+	if bonus != "":
+		score.combos += 1
+		Fx.text(get_parent(), position, "COMBO!", Color(1.0, 0.75, 0.1), 110)
+		chain.clear()
 	if slot == 3:
 		ult_charge = 0.0
 		ult_lock = UltFx.duration(ability)
@@ -423,10 +428,23 @@ func _combo_for(kind: String) -> String:
 	var found := ""
 	match bug_id:
 		"mantis":
-			if kind == "slash" and combos_known >= 1 and _count("basic") >= 2:
+			if kind == "slash" and combos_known >= 3 and not chain.is_empty() and chain.back().what == "dodge":
+				found = "wave"
+			elif kind == "flurry" and combos_known >= 4 and _count("slash") >= 1 and _count("basic") >= 1:
+				found = "finale"
+			elif kind == "slash" and combos_known >= 1 and _count("basic") >= 2:
 				found = "spin"
 			elif kind == "slash" and combos_known >= 2 and _count("countered") >= 1:
 				found = "flurry"
+		"ladybug":
+			if kind == "lucky" and combos_known >= 4 and _count("healshot") >= 1:
+				found = "luckyday"
+			elif kind == "healshot" and combos_known >= 3 and _count("cone") >= 1:
+				found = "dew"
+			elif kind == "cone" and combos_known >= 2 and _count("basic") >= 2:
+				found = "burst"
+			elif kind == "healshot" and combos_known >= 1 and _count("basic") >= 1:
+				found = "pulse"
 		"stag":
 			if kind == "grab" and combos_known >= 1 and _count("basic") >= 1:
 				found = "longgrab"
@@ -442,10 +460,6 @@ func _combo_for(kind: String) -> String:
 				found = "bash"
 			elif role == "healer" and combos_known >= 1 and kind in ["healshot", "honey", "cloud"] and _count("basic") >= 1:
 				found = "pulse"
-	if found != "":
-		score.combos += 1
-		Fx.text(get_parent(), position, "COMBO!", Color(1.0, 0.75, 0.1), 110)
-		chain.clear()
 	return found
 
 
@@ -453,9 +467,14 @@ func combo_cards() -> Array:
 	var a: String = pad.label("basic")
 	var b: String = pad.label("a1")
 	var c: String = pad.label("a2")
+	var u: String = pad.label("ult")
 	match bug_id:
 		"mantis":
-			return ["Spin finisher: %s, %s, then %s" % [a, a, b], "Counter flurry: land a Poised Strike, then %s" % b]
+			return ["Spin finisher: %s, %s, then %s" % [a, a, b], "Counter flurry: land a Poised Strike, then %s" % b,
+					"Flying scythe: %s to dodge, then %s" % [pad.label("dodge"), b], "Grand finale: %s, %s, then %s" % [b, a, u]]
+		"ladybug":
+			return ["Bonus pulse: %s, then %s" % [a, b], "Sticky burst: %s, %s, then %s" % [a, a, c],
+					"Morning dew: %s, then %s" % [c, b], "Lucky day: %s, then %s" % [b, u]]
 		"stag":
 			return ["Long grab: %s, then %s" % [a, b], "Explosive throw: %s, then %s" % [b, c]]
 		"bombardier":
@@ -641,6 +660,7 @@ func _dodge(wish: Vector3) -> void:
 	dodge_time = 0.22 if heavy else (0.26 if nimble else 0.2)
 	invulnerable = maxf(invulnerable, 0.4 if heavy else (0.5 if nimble else 0.35))
 	dodge_dir = (wish if wish.length() > 0.2 else forward()).normalized() * (18.0 if heavy else (20.0 if nimble else 17.0))
+	chain.append({"what": "dodge", "time": 1.2})
 	Gear.on_dodge(self)
 	motion.roll(dodge_dir.normalized().rotated(Vector3.UP, -facing))
 	game.sfx.play("dodge_heavy" if heavy else "dodge")

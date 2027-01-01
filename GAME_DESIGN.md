@@ -49,7 +49,7 @@ A large backyard seen from a bug's size, 200 bug lengths across. Crossing it tak
 
 ## Computer teammates
 
-Anyone short of friends can add up to three on the select screen. They choose bugs for the roles the team is missing and share the humans' screens.
+Anyone short of friends can add up to three on the select screen. Player 1 picks their bugs after their own; until then they fill the roles the team is missing. They share the humans' screens.
 
 - They stay with the nearest human, fight what is close, use their abilities, heal, and pick up anyone who is down.
 - They step out of marked attacks, but notice them a moment late.
@@ -70,7 +70,7 @@ The boss is picked before the yard is built, and it sets the season: sky, light,
 
 ## Bosses (draft)
 
-Each game picks one boss at random and never repeats the last one.
+Each game picks one boss at random. The Winter Storm Spirit has a 25% chance, and the other bosses share the rest equally. The same boss can come twice in a row.
 
 | Boss | What it does | How the team beats it |
 |---|---|---|
@@ -256,12 +256,23 @@ The Firefly's full kit is in its own section below.
 |---|---|---|
 | Praying Mantis | Hit, hit, Scythe Slash | Spinning finisher |
 | Praying Mantis | Poised Strike counter, then Scythe Slash | Lunging flurry |
+| Praying Mantis | Dodge, then Scythe Slash | Flying scythe: a blade of wind that cuts a long line |
+| Praying Mantis | Scythe Slash, hit, then Thousand Cuts | Grand finale: ends in a blast all around |
 | Stag Beetle | Hit, then Pincer Grab | Longer stun |
 | Stag Beetle | Fling right after a grab | The thrown target explodes on impact |
 | Bombardier Beetle | Six shots, then Scald Burst | Leaves a boiling puddle |
 | Bombardier Beetle | Steam Jet, then Scald Burst | Superheated: double damage, longer reach |
 
-Suggestions for other roles, not yet decided: tanks chain a hit into a block for a counter-bash, and healers land a hit then heal for a bonus pulse.
+| Healer | Combo | Result |
+|---|---|---|
+| Ladybug | Hit, then Dewdrop Shot | Bonus pulse: also heals whoever is near |
+| Ladybug | Hit, hit, Spot Spray | Sticky burst: sprays all around and stuns |
+| Ladybug | Spot Spray, then Dewdrop Shot | Morning dew: leaves a healing puddle |
+| Ladybug | Dewdrop Shot, then Lucky Spots | Lucky day: shields the team for 3 seconds |
+
+One combo unlocks every second level (2, 4, 6, 8). The pause menu lists them.
+
+Other roles: tanks chain a hit into a block for a counter-bash, and healers land a hit then heal for a bonus pulse.
 
 ### Healers (draft)
 

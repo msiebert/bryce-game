@@ -35,7 +35,7 @@ var enemies: Array = []
 var boss = null
 var boss_id := ""
 var next_boss := ""  # set by the tests, or --boss=, to choose one
-var last_boss := ""
+var helper_choice: Array = ["", "", ""]  # teammates picked by hand; "" lets the game choose
 var sfx: Node
 var music: Music
 var menus: CanvasLayer
@@ -106,7 +106,7 @@ func _new_world() -> void:
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	yard = Backyard.new()
-	yard.season = Data.BOSSES[boss_id].season if boss_id != "" else Data.BOSSES[Data.BOSS_ORDER.pick_random()].season
+	yard.season = Data.BOSSES[boss_id].season if boss_id != "" else Data.BOSSES[_roll_boss()].season
 	world.add_child(yard)
 	Fx.yard = yard
 	music.play(yard.season)
@@ -166,10 +166,15 @@ func try_start() -> void:
 	start_match(menus.picks + ([] if tutorial_pending else helper_picks()), tutorial_pending)
 
 
-## Computer teammates that go with what the humans have picked.
+## Computer teammates: the ones picked by hand, and others to go with them.
 func helper_picks() -> Array:
 	var taken: Array = menus.picks.map(func(pick: Dictionary) -> String: return pick.bug)
-	return Cpu.line_up(Data, taken, mini(helpers, 4 - taken.size()), helper_turn).map(func(id: String) -> Dictionary:
+	var count := clampi(helpers, 0, 4 - taken.size())
+	var chosen: Array = helper_choice.slice(0, count)
+	var picked: Array = chosen.filter(func(id: String) -> bool: return id != "")
+	var others: Array = Cpu.line_up(Data, taken + picked, count - picked.size(), helper_turn)
+	var team: Array = chosen.map(func(id: String) -> String: return id if id != "" else others.pop_front())
+	return team.map(func(id: String) -> Dictionary:
 		return {"bug": id, "shared": 1 if Data.BUGS[id].role in ["tank", "front"] else 0, "cpu": true})
 
 
@@ -235,9 +240,13 @@ func start_match(picks: Array, tutorial := false) -> void:
 func _pick_boss() -> String:
 	if next_boss != "":
 		return next_boss
-	var choices: Array = Data.BOSS_ORDER.filter(func(b: String) -> bool: return b != last_boss)
-	last_boss = choices.pick_random()
-	return last_boss
+	return _roll_boss()
+
+
+func _roll_boss() -> String:
+	if randf() < Data.WINTER_CHANCE:
+		return "winter"
+	return Data.BOSS_ORDER.filter(func(b: String) -> bool: return b != "winter").pick_random()
 
 
 func _build_split_screen() -> void:

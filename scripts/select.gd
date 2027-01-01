@@ -81,15 +81,15 @@ func _draw() -> void:
 	for i in count:
 		_draw_card(i, Vector2(left + i * (CARD.x + gap), TOP))
 	for k in mates.size():
-		_draw_mate(count + k, mates[k].bug, Vector2(left + count * (CARD.x + gap) + k * (MATE.x + gap), TOP + (CARD.y - MATE.y) / 2.0))
+		_draw_mate(count + k, mates[k].bug, menus.picks[0].step == k + 2 and not menus.picks[0].ready, Vector2(left + count * (CARD.x + gap) + k * (MATE.x + gap), TOP + (CARD.y - MATE.y) / 2.0))
 	if count < 4 and not menus.game.tutorial_pending:
 		_key(menus.game.pads[0].label("ult"), Vector2(52, 44))
 		_write("Computer teammates: %d" % mates.size(), Vector2(76, 50), 22, Color.WHITE)
 	_draw_roster()
 
 
-## A computer teammate. They pick for themselves, to go with what you have.
-func _draw_mate(i: int, id: String, at: Vector2) -> void:
+## A computer teammate. Player 1 can change them, one after the other.
+func _draw_mate(i: int, id: String, choosing: bool, at: Vector2) -> void:
 	var info: Dictionary = Data.BUGS[id]
 	var role: Dictionary = Data.ROLES[info.role]
 	var middle := at.x + MATE.x / 2.0
@@ -101,6 +101,13 @@ func _draw_mate(i: int, id: String, at: Vector2) -> void:
 	draw_texture_rect(_faces[id].get_texture(), Rect2(Vector2(middle - 64, at.y + 48), face), false)
 	_write(info.name.to_upper(), Vector2(middle, at.y + 206), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, MATE.x - 10)
 	_write(role.name, Vector2(middle, at.y + 232), 18, role.color, HORIZONTAL_ALIGNMENT_CENTER, MATE.x)
+	if choosing:
+		draw_rect(Rect2(at, MATE).grow(3), UI.ACCENT, false, 4.0)
+		_write("<", Vector2(at.x + 10, at.y + 120), 30, UI.ACCENT)
+		_write(">", Vector2(at.x + MATE.x - 22, at.y + 120), 30, UI.ACCENT)
+		var pad = menus.game.pads[0]
+		_write("PICK A TEAMMATE", Vector2(middle, at.y - 16), 20, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, MATE.x + 20)
+		_hint(Vector2(middle, at.y + MATE.y + 28), [[pad.label("confirm"), "Choose"], [pad.label("back"), "Back"]])
 
 
 func _draw_card(i: int, at: Vector2) -> void:
@@ -134,6 +141,8 @@ func _draw_card(i: int, at: Vector2) -> void:
 		_draw_ready(i, pick, info, at)
 	elif pick.step == 1:
 		_draw_moves(i, at, "PICK AN EXTRA MOVE", Data.SHARED, pick.shared, true)
+	elif pick.step > 1:
+		_draw_ready(i, pick, info, at)
 	else:
 		_draw_moves(i, at, "", info.abilities, pick.look, false)
 
@@ -211,8 +220,9 @@ func _draw_ready(i: int, pick: Dictionary, info: Dictionary, at: Vector2) -> voi
 		_slab(spot, box, Color(GOLD, 0.85) if m == 3 else READY)
 		_icon(moves[m].kind, spot + Vector2(box.x + box.y * SLANT, box.y) / 2.0, 32, UI.INK if m == 3 else Color.WHITE)
 	_slab(Vector2(at.x + 40, at.y + 538), Vector2(CARD.x - 90, 50), mine)
-	draw_string(UI.HUD_FONT, Vector2(at.x, at.y + 575), "READY!", HORIZONTAL_ALIGNMENT_CENTER, CARD.x, 34, UI.INK)
-	_hint(Vector2(middle, at.y + CARD.y - 15), [[menus.game.pads[i].label("back"), "Change"]])
+	draw_string(UI.HUD_FONT, Vector2(at.x, at.y + 575), "READY!" if pick.ready else "PICK TEAM", HORIZONTAL_ALIGNMENT_CENTER, CARD.x, 34, UI.INK)
+	if pick.ready:
+		_hint(Vector2(middle, at.y + CARD.y - 15), [[menus.game.pads[i].label("back"), "Change"]])
 
 
 ## Buttons and what they do, centred on one line.
