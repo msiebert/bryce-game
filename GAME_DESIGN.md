@@ -59,6 +59,36 @@ In progress.
 
 The planned roster is **12 bugs, 3 in each of 4 roles:** tanks, healers, front liners and supports.
 
+### Role stats
+
+| Role | Health | Speed | Damage | Strength |
+|---|---|---|---|---|
+| Tank | Highest | Lowest | Moderate | Protecting the team |
+| Healer | Second highest | Medium | Low | Strong healing |
+| Front liner | Medium-low | Highest | Highest | Dealing damage |
+| Support | Lowest | In between | In between | Most utility |
+
+The **character selection screen** shows stat bars for each bug: health, speed and damage, and maybe healing or support power. Exact numbers are not set yet.
+
+### Bug stats (first draft)
+
+Bugs in the same role don't share the same health; each trades it against something else. Ratings are out of 10 and are a starting point to adjust.
+
+| Bug | Role | Health | Speed | Damage | Trade-off |
+|---|---|---|---|---|---|
+| Rhino Beetle | Tank | 10 | 2 | 5 | Toughest, but slowest |
+| Goliath Beetle | Tank | 9 | 3 | 6 | A bit less health, hits harder |
+| Roly-Poly | Tank | 8 | 4 | 4 | Fastest tank, least health |
+| Stag Beetle | Front liner | 6 | 7 | 8 | Sturdiest front liner, but slowest |
+| Praying Mantis | Front liner | 5 | 10 | 9 | Fastest |
+| Hornet | Front liner | 4 | 9 | 10 | Hits hardest, but most fragile |
+| Firefly | Support | 3 | 6 | 5 | Fragile, but flies |
+| Ladybug | Healer | 7 | 5 | 3 | Balanced healer |
+| Honeybee | Healer | 6.5 | 6 | 3 | Quicker, a bit less health |
+| Luna Moth | Healer | 7.5 | 4 | 2 | Sturdiest healer, but slowest |
+| Spider | Support | 3.5 | 5 | 6 | Hits harder, moves slower |
+| Dragonfly | Support | 2.5 | 7 | 4 | Fastest support, most fragile |
+
 ### Tanks
 
 Each tank has one blocking ability, one attack move and an ultimate. The block can shield a downed teammate while others revive them.
@@ -77,9 +107,15 @@ Each tank has one blocking ability, one attack move and an ultimate. The block c
 | Stag Beetle (grappler) | **Pincer Grab:** pins an enemy or minion | **Fling:** throws what it's holding, damaging what it hits | **Titan Throw:** hurls something huge at the boss for one heavy hit |
 | Hornet (berserker) | **Sting Rush:** a fast charge that stabs the first enemy hit | **Frenzy:** attacks faster the lower its health gets | **War Buzz:** for a short time, every hit heals the Hornet |
 
-### Spider (support, still brainstorming)
+### Supports (draft)
 
-- **Web Trap** (ultimate idea): throws a giant web that sticks or slows enemies so the team can pile on.
+The Firefly's full kit is in its own section below.
+
+| Support | First move (locked) | Second move (locked) | Ultimate |
+|---|---|---|---|
+| Firefly | **Glow Mark** | **Lantern Trail** | **Flash Nova** |
+| Spider | **Silk Line:** pulls an ally out of danger | **Sticky Shot:** slows an enemy | **Web Trap:** a giant web that sticks or slows enemies so the team can pile on |
+| Dragonfly | **Eagle Eye:** reveals a boss's weak points | **Air Lift:** carries an ally to safety | **Whirlwind:** pulls enemies together so the team can hit them all |
 
 ### Combos
 
@@ -97,12 +133,18 @@ Each tank has one blocking ability, one attack move and an ultimate. The block c
 
 Suggestions for other roles, not yet decided: tanks chain a hit into a block for a counter-bash, and healers land a hit then heal for a bonus pulse.
 
-### Ladybug (healer)
+### Healers (draft)
 
-**Spot Burst:** heals in a ring. How the healing is split depends on the Ladybug's own HP.
+| Healer | First move (locked) | Second move (locked) | Ultimate |
+|---|---|---|---|
+| Ladybug | **Dewdrop Shot:** an aimed heal for one ally, even far away | **Spot Spray:** a short cone of sticky droplets that damages and slows enemies | **Lucky Spots:** heals allies in a radius and revives downed ones (split below) |
+| Honeybee | **Honey Drop:** leaves a pool that heals allies standing in it | **Stinger Jab:** a quick poke that damages an enemy | **Hive Swarm:** a swarm of bees that heals allies and harasses enemies |
+| Luna Moth | **Moon Dust:** a cloud that heals allies over time | **Wing Gust:** pushes enemies away | **Moonlight Veil:** a large glow where allies take less damage and slowly heal |
 
-- **Above half HP:** more of the healing goes to teammates, since the Ladybug is basically fine.
-- **Below half HP:** the Ladybug also heals herself, so teammates get less.
+**Lucky Spots** splits its healing by the Ladybug's own HP:
+
+- **Above half HP:** the healing goes to teammates, since the Ladybug is basically fine.
+- **Below half HP:** the Ladybug heals itself more than its allies.
 
 Suggestion, not yet decided: shift the split gradually as HP drops, instead of switching sharply at half.
 
