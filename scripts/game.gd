@@ -512,12 +512,17 @@ const ZONES := [
 ]
 
 
+const BALCONY := {"name": "The Balcony"}
+
+
 func _spot_in(at: Vector3, half: Vector2) -> Vector3:
 	return at + Vector3(randf_range(-half.x, half.x), 0, randf_range(-half.y, half.y))
 
 
 ## The named area a point is in, or {}.
 func area_at(pos: Vector3) -> Dictionary:
+	if pos.y > 15.0 and yard.ledge_pots.size() > 0 and pos.z > 82.0 and absf(pos.x - 32.0) < 23.0:
+		return BALCONY
 	for zone in ZONES:
 		if zone.has("small") and absf(pos.x - zone.at.x) < zone.half.x + 2.0 and absf(pos.z - zone.at.z) < zone.half.y + 2.0:
 			return zone
@@ -595,6 +600,13 @@ func _stock_heights() -> void:
 			_drop_loot(spot, "", "charm" if randf() < 0.45 else "power")
 			for i in 2:
 				_drop_loot(spot + Vector3(-1.3 + i * 2.6, 0, 0.6))
+	# The balcony has pots to break, and wasps that think it's theirs.
+	for spot in yard.ledge_pots:
+		if not enemies.any(func(e) -> bool: return e.info.get("static", false) and e.position.distance_to(spot) < 2.0):
+			_place("pot", spot)
+	if not enemies.any(func(e) -> bool: return e.id == "wasp" and area_at(e.position) == BALCONY):
+		for i in 3:
+			_place("wasp", Vector3(22 + i * 9, 18, 89))
 
 
 ## A spot with nothing solid on it or close by.

@@ -6,6 +6,7 @@ const Sculpt = preload("res://scripts/sculpt.gd")
 const Atmosphere = preload("res://scripts/atmosphere.gd")
 const Heights = preload("res://scripts/heights.gd")
 const Seasons = preload("res://scripts/seasons.gd")
+const House = preload("res://scripts/house.gd")
 
 const HALF := 100.0
 
@@ -33,6 +34,7 @@ var climbs: Array = []  # walls of ivy: {at, out, half, top}
 var springs: Array = []  # bouncy mushrooms: {at, radius, cap, speed}
 var routes := {}  # name of a high place -> the way up, for the tests
 var high: Array = []  # spots worth climbing to
+var ledge_pots: Array = []  # where things to break stand on the balcony
 
 
 
@@ -51,6 +53,7 @@ func _ready() -> void:
 	_puddle()
 	var heights := Heights.new()
 	heights.build(self)
+	House.new().build(self, heights)
 	Seasons.new().build(self, heights)
 	_details()
 	_obstacles()
@@ -257,10 +260,13 @@ func _ground() -> void:
 		for side in [-1.0, 1.0]:
 			var tint := wood.darkened(rng.randf_range(0.0, 0.18))
 			var height := rng.randf_range(10.0, 11.0)
-			S.dress(S.box(self, Vector3(3.6, height, 0.8), tint, Vector3(x, height / 2, side * (HALF + 0.6))), "wood")
+			var house: bool = side > 0.0 and x > House.LEFT - 1.0 and x < House.RIGHT + 1.0
+			if not house:
+				S.dress(S.box(self, Vector3(3.6, height, 0.8), tint, Vector3(x, height / 2, side * (HALF + 0.6))), "wood")
 			S.dress(S.box(self, Vector3(0.8, height, 3.6), tint, Vector3(side * (HALF + 0.6), height / 2, x)), "wood")
 			if look.snow > 0.0:
-				S.dress(S.box(self, Vector3(3.7, 0.5, 1.1), Color(0.95, 0.97, 1.0), Vector3(x, height + 0.15, side * (HALF + 0.6))), "sand")
+				if not house:
+					S.dress(S.box(self, Vector3(3.7, 0.5, 1.1), Color(0.95, 0.97, 1.0), Vector3(x, height + 0.15, side * (HALF + 0.6))), "sand")
 				S.dress(S.box(self, Vector3(1.1, 0.5, 3.7), Color(0.95, 0.97, 1.0), Vector3(side * (HALF + 0.6), height + 0.15, x)), "sand")
 		x += 4.1
 
@@ -498,14 +504,7 @@ func _details() -> void:
 
 
 func _beyond_the_fence() -> void:
-	# A house to the south-east and some trees, so the yard feels like a yard.
-	var wall := Color(0.95, 0.9, 0.78)
-	S.dress(S.box(self, Vector3(60, 44, 20), wall, Vector3(45, 22, 127)), "clay")
-	var roof := S.dress(S.box(self, Vector3(66, 5, 30), _snowy(Color(0.62, 0.28, 0.22), 1.3), Vector3(45, 46, 125)), "clay")
-	roof.rotation.x = -0.18
-	for x in [28, 48, 66]:
-		S.box(self, Vector3(9, 11, 0.5), Color(1.0, 0.62, 0.25), Vector3(x, 26, 116.8), 0.8)  # lamps on at dusk
-		S.box(self, Vector3(9.6, 0.6, 0.7), Color.WHITE, Vector3(x, 26, 116.7))
+	# Trees on every side, so the yard feels like a yard.
 	for spot in [Vector3(-122, 0, -50), Vector3(-76, 0, -124), Vector3(10, 0, -126), Vector3(70, 0, -122), Vector3(124, 0, -30), Vector3(122, 0, 40), Vector3(-122, 0, 20), Vector3(-120, 0, 80), Vector3(-50, 0, 124)]:
 		S.dress(S.cylinder(self, 3.0, 24.0, Color(0.45, 0.3, 0.18), spot + Vector3(0, 12, 0)), "wood")
 		for k in 5:
