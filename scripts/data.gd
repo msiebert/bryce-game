@@ -21,21 +21,21 @@ const BUG_ORDER := [
 # health, speed, damage are ratings out of 10. help is healing/support (0 = none).
 # abilities: [first move, second move, ultimate]
 const BUGS := {
-	"rhino": {"name": "Rhino Beetle", "role": "tank", "health": 10.0, "speed": 2.0, "damage": 5.0, "help": 0.0,
+	"rhino": {"name": "Rhino Beetle", "role": "tank", "health": 10.0, "speed": 2.0, "damage": 4.0, "help": 0.0,
 		"basic": "Headbutt", "reach": 2.6, "line_when": "ult", "lines": ["Out of my way!", "Horns first!", "Make way, make way!"],
 		"abilities": [
 			{"name": "Horn Charge", "kind": "charge", "cd": 7.0, "dash": 11.0, "dmg": 35.0, "desc": "Charge horn-first and drag enemies along."},
 			{"name": "Shell Guard", "kind": "guard", "cd": 12.0, "radius": 2.0, "dur": 4.0, "front": true, "desc": "Front shield. Protects downed friends behind you."},
 			{"name": "Stampede", "kind": "stampede", "cd": 45.0, "dash": 20.0, "dmg": 80.0, "desc": "Unstoppable sprint that pulls the boss's attention."},
 		]},
-	"goliath": {"name": "Goliath Beetle", "role": "tank", "health": 9.0, "speed": 3.0, "damage": 6.0, "help": 0.0,
+	"goliath": {"name": "Goliath Beetle", "role": "tank", "health": 9.0, "speed": 3.0, "damage": 5.0, "help": 0.0,
 		"basic": "Shove", "reach": 2.6, "line_when": "ult", "lines": ["Eyes on me, big guy.", "I'm not moving.", "Come and try me."],
 		"abilities": [
 			{"name": "Ground Pound", "kind": "slam", "cd": 8.0, "radius": 4.0, "dmg": 35.0, "stun": 1.2, "desc": "Slam the ground and stun."},
 			{"name": "Bulwark", "kind": "bulwark", "cd": 14.0, "width": 5.0, "dur": 5.0, "desc": "Plant a wall that blocks one direction."},
 			{"name": "Titan Stance", "kind": "stance", "cd": 40.0, "radius": 15.0, "dur": 7.0, "desc": "The boss must target you. Take much less damage."},
 		]},
-	"rolypoly": {"name": "Roly-Poly", "role": "tank", "health": 8.0, "speed": 4.0, "damage": 4.0, "help": 0.0,
+	"rolypoly": {"name": "Roly-Poly", "role": "tank", "health": 8.0, "speed": 4.0, "damage": 3.5, "help": 0.0,
 		"basic": "Bump", "reach": 2.4, "line_when": "ult", "lines": ["All aboard!", "Hop on, hold tight!", "Rolling out!"],
 		"abilities": [
 			{"name": "Roll Over", "kind": "roll", "cd": 7.0, "dash": 10.0, "dmg": 30.0, "desc": "Roll into enemies and knock them aside."},

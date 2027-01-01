@@ -195,9 +195,9 @@ Bugs in the same role don't share the same health; each trades it against someth
 
 | Bug | Role | Health | Speed | Damage | Trade-off |
 |---|---|---|---|---|---|
-| Rhino Beetle | Tank | 10 | 2 | 5 | Toughest, but slowest |
-| Goliath Beetle | Tank | 9 | 3 | 6 | A bit less health, hits harder |
-| Roly-Poly | Tank | 8 | 4 | 4 | Fastest tank, least health |
+| Rhino Beetle | Tank | 10 | 2 | 4 | Toughest, but slowest |
+| Goliath Beetle | Tank | 9 | 3 | 5 | A bit less health, hits harder |
+| Roly-Poly | Tank | 8 | 4 | 3.5 | Fastest tank, least health |
 | Stag Beetle | Front liner | 6 | 7 | 8 | Sturdiest front liner, but slowest |
 | Praying Mantis | Front liner | 5 | 10 | 9 | Fastest |
 | Bombardier Beetle | Front liner | 4.5 | 7 | 9 | Fires boiling drops like a machine gun, but overheats |
@@ -340,6 +340,8 @@ At the end, the game shows how many points each player got.
 
 - One point system where useful actions earn points, so support players can compete with damage dealers.
 - Tracks damage, and also teamwork such as healing and assists.
+- Each class scores best for its own job. Front liners do about twice the damage of tanks and healers; tanks earn triple points for what they block; healing is worth a point each.
+- Also: 60 for an assist, 200 for a revive, 25 for a combo, and a little for each ability used (more for supports).
 
 Suggestions, not yet decided:
 

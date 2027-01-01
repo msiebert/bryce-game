@@ -119,6 +119,7 @@ var score := {"damage": 0.0, "healing": 0.0, "blocked": 0.0, "assists": 0, "revi
 		"hits_taken": 0, "loot": 0, "casts": 0, "last_hits": 0, "downs": 0, "combos": 0}
 var _ring: Node3D
 var cpu := false
+var cpu_might := 0.6  # teammates help; the humans win it
 
 
 func setup(p_game: Node, p_pad, p_index: int, p_bug: String, shared: int) -> void:
@@ -183,8 +184,8 @@ func power_scale() -> float:
 	if game.events.kind == "giant":
 		buff *= 1.5
 	if cpu:
-		buff *= 0.6  # teammates help; the humans win it
-	return (0.5 + info.damage * 0.1) * (1.0 + 0.07 * (level - 1) + power_bonus) * buff * _might()
+		buff *= cpu_might
+	return (0.05 + info.damage * 0.15) * (1.0 + 0.07 * (level - 1) + power_bonus) * buff * _might()
 
 
 func help_scale() -> float:
@@ -1081,7 +1082,7 @@ func use_powerup() -> void:
 
 
 func total_score() -> int:
-	var help := 1.0 if role in ["healer", "support"] else 0.8
-	return int(score.damage * (0.7 if role == "front" else 1.0)
-			+ score.healing * 1.4 * help + score.blocked * 1.2
+	# Each class scores best for its own job: front liners hit, tanks block.
+	return int(score.damage * (0.8 if role == "front" else 1.0)
+			+ score.healing + score.blocked * (3.0 if role == "tank" else 1.2)
 			+ score.assists * 60 + score.revives * 200 + score.combos * 25 + score.casts * (6 if role == "support" else 2))

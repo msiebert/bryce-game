@@ -39,7 +39,7 @@ func setup_guardian(p_game: Node, p_zone: Dictionary, spot: Vector3) -> void:
 	var mode: Dictionary = Data.DIFFICULTY[game.difficulty]
 	var extra: float = game.team_size() - 1.0
 	var threat: float = game.threat()
-	max_hp = 1500.0 * (1.0 + 0.9 * extra) * (1.0 + 0.7 * threat) * mode.health
+	max_hp = 1350.0 * (1.0 + 0.9 * extra) * (1.0 + 0.7 * threat) * mode.health
 	hp = max_hp
 	power = 30.0 * (1.0 + 0.5 * threat) * (1.0 + 0.05 * extra) * mode.damage
 	pace = mode.pace

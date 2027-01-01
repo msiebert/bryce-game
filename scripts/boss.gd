@@ -46,7 +46,7 @@ func setup_boss(p_game: Node, p_id: String, team: float) -> void:
 	var extra := team - 1.0
 	var mode: Dictionary = Data.DIFFICULTY[game.difficulty]
 	haste = (1.0 - 0.08 * extra) * mode.wait
-	max_hp = info.health * 720.0 * (1.0 + 0.9 * extra) * (1.0 + 0.02 * growth) * mode.health
+	max_hp = info.health * 640.0 * (1.0 + 0.9 * extra) * (1.0 + 0.02 * growth) * mode.health
 	hp = max_hp
 	pace = mode.pace
 	speed_rating = info.speed
