@@ -364,6 +364,8 @@ Choices made while building, where the notes above left something open. Any of t
 - Power-ups can be saved, up to 3: Nectar (full heal), Bottle Cap (shield), Sugar Rush (cooldowns ready and faster).
 - Each area restocks its breakables through the match. Four stat patches raise power, cooldown speed, health or movement.
 - An event every 80 seconds or so: nectar rain, a golden beetle to catch, or a feast by the flower bed.
+- **Charms** change how a bug plays. Each bug can hold one of each: Ember Pepper (every 4th basic attack explodes), Frost Flake (moves chill what is near), Echo Shell (every 3rd move is ready again), Magnifying Lens (moves reach 30% further), Amber Drop (moves last 50% longer), Spring Seed (jump again in the air), Thorn Coat (hurts attackers), Mosquito Fang (heals from hits), Lodestone (pulls pickups in), Static Fuzz (dodging shocks what is close). They come from high places, tough breakables and the golden beetle.
+- **Legendary weapons** are built from three parts, like the legendary machines in City Trial. The Sunlance fires a beam through everything; the Thundermaul calls down lightning and stuns. Parts sit on high places or inside tough breakables, marked by a column of light. Each bug builds its own, and only one. A part comes back after about 20 seconds while anyone still needs it.
 - Sandbox mounds hide a stat patch and a power-up.
 
 **Combat (MOBA inspired)**

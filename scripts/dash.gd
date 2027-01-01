@@ -3,6 +3,7 @@ extends "res://scripts/drawn.gd"
 ## ultimate in the middle, abilities and saved power-ups on the right. Drawn by
 ## hand so every box can share the same slant.
 
+const Gear = preload("res://scripts/gear.gd")
 const SEGMENT := 25.0  # health per block
 const POP := 0.9  # seconds a picked-up stat stays lit
 
@@ -41,6 +42,9 @@ func _draw() -> void:
 	_draw_ultimate()
 	_draw_abilities()
 	_draw_powerups()
+	_draw_charms()
+	_draw_weapon()
+	_draw_area()
 
 
 # --- left: who you are and how you're doing ---
@@ -184,3 +188,61 @@ func _draw_powerups() -> void:
 	if not player.powerups.is_empty():
 		_key(player.pad.label("power"), Vector2(left - 16, top + box.y / 2.0))
 		_write(Data.POWERUPS[player.powerups[0]].name, Vector2(left + 8, top - 7), 15)
+
+
+# --- what has been found in the yard ---
+
+## Charms in the order they were found, above the stats.
+func _draw_charms() -> void:
+	var pop := clampf(1.0 - (player.age - player.picked.get("charm", -100.0)) / POP, 0.0, 1.0)
+	for i in player.charms.size():
+		var kind: String = player.charms[i]
+		var newest: float = pop if i == player.charms.size() - 1 else 0.0
+		var across := 32.0 + 12.0 * sin(newest * PI)
+		var middle := Vector2(34 + i * 35, size.y - 178)
+		draw_texture_rect(Icons.badge(kind, Gear.CHARMS[kind].color), Rect2(middle - Vector2.ONE * across / 2.0, Vector2.ONE * across), false)
+
+
+## The parts found so far, or the finished weapon and its wait.
+func _draw_weapon() -> void:
+	var right := size.x - 22.0
+	var pop := clampf(1.0 - (player.age - player.picked.get("part", -100.0)) / POP, 0.0, 1.0)
+	if player.weapon != "":
+		var info: Dictionary = Gear.WEAPONS[player.weapon]
+		var box := Vector2(112, 40)
+		var at := Vector2(right - box.x - box.y * SLANT, size.y - 220)
+		var ready: bool = player.weapon_wait <= 0.0
+		_slab(at, box, DARK)
+		_slab(at, box, Color(info.color, 0.55 if ready else 0.3), 0.0, 1.0 - player.weapon_wait / info.cd)
+		_edge(at, box, info.color.lightened(0.4) if ready else Color(1, 1, 1, 0.3), 2.5)
+		_icon(player.weapon, at + Vector2(30, 20), 32 + 8.0 * sin(pop * PI), Color.WHITE if ready else DIM)
+		if ready:
+			_key(player.pad.label("weapon"), at + Vector2(box.x - 22, 20))
+		else:
+			_write(str(ceili(player.weapon_wait)), at + Vector2(box.x - 22, 30), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 50)
+		_write(info.name, Vector2(at.x + 14, at.y - 6), 15)
+		return
+	var row := 0
+	for weapon in Gear.WEAPONS:
+		var have: Array = player.parts.get(weapon, [])
+		if have.is_empty():
+			continue
+		var info: Dictionary = Gear.WEAPONS[weapon]
+		var at := Vector2(right - 118, size.y - 206 - row * 30)
+		_slab(at, Vector2(106, 26), DARK)
+		_icon(weapon, at + Vector2(22, 13), 21, info.color)
+		for i in 3:
+			_slab(at + Vector2(38 + i * 20, 7), Vector2(15, 12), info.color if have.has(i) else Color(1, 1, 1, 0.16))
+		row += 1
+
+
+## Names a part of the yard as the bug walks into it.
+func _draw_area() -> void:
+	var age: float = player.area_age
+	if player.area == "" or age > 2.6:
+		return
+	var seen := clampf(age / 0.25, 0.0, 1.0) * clampf((2.6 - age) / 0.6, 0.0, 1.0)
+	var at := Vector2(size.x / 2.0 - (1.0 - clampf(age / 0.25, 0.0, 1.0)) * 40.0, 116)
+	var wide := _wide(player.area.to_upper(), 26) + 36.0
+	_slab(at - Vector2(wide / 2.0 + 6, 24), Vector2(wide, 34), Color(DARK, DARK.a * seen))
+	_write(player.area.to_upper(), at, 26, Color(1, 1, 1, seen), HORIZONTAL_ALIGNMENT_CENTER, wide)

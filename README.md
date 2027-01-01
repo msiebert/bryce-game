@@ -28,6 +28,8 @@ Press A on a controller (or Enter on the keyboard) to join.
 | Jump | A | Space |
 | Dodge | B | Shift |
 | Use saved power-up | LT | Q |
+| Use a legendary weapon | R3 (right stick click) or D-pad up | F |
+| Climb ivy | Walk into it, A to spring off | Walk into it, Space |
 | Revive (hold) / hop on the Roly-Poly | A | E |
 | Pause | Start | Esc |
 

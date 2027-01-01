@@ -8,6 +8,7 @@ const Abilities = preload("res://scripts/abilities.gd")
 const Motion = preload("res://scripts/motion.gd")
 const UltFx = preload("res://scripts/ultfx.gd")
 const Icons = preload("res://scripts/icons.gd")
+const Gear = preload("res://scripts/gear.gd")
 
 # How much of each it takes to fill the ultimate bar from empty.
 const ULT_DAMAGE := 1800.0
@@ -58,6 +59,16 @@ var haste_bonus := 0.0
 var health_bonus := 0.0
 var speed_bonus := 0.0
 var powerups: Array = []
+var charms: Array = []  # keys of Gear.CHARMS
+var charm_count := {}
+var plain_abilities: Array = []  # before any charm changed them
+var parts := {}  # weapon -> which of its parts this bug has
+var weapon := ""  # the legendary weapon, once built
+var weapon_wait := 0.0
+var weapon_model: Node3D
+var air_jumped := false
+var area := ""  # the part of the yard this bug is in
+var area_age := 99.0
 var picked := {}  # when each stat (or "powerup") was last picked up, for the HUD
 
 var yaw := 0.0
@@ -112,6 +123,7 @@ func setup(p_game: Node, p_pad, p_index: int, p_bug: String, shared: int) -> voi
 	role = info.role
 	color = Data.PLAYER_COLORS[index]
 	ability_list = [info.abilities[0], info.abilities[1], Data.SHARED[shared], info.abilities[2]]
+	plain_abilities = ability_list
 	base_max_hp = 60.0 + info.health * 20.0
 	max_hp = base_max_hp
 	hp = max_hp
@@ -212,6 +224,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _tick_timers(delta: float) -> void:
+	weapon_wait = maxf(0.0, weapon_wait - delta)
+	_note_area(delta)
 	for i in 4:
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
 	_charge_ultimate(delta)
@@ -279,6 +293,12 @@ func _actions(delta: float, wish: Vector3) -> void:
 		jump_wish = 0.13
 	if jump_wish > 0.0 and ledge_time > 0.0:
 		_jump()
+	elif pad.pressed("jump") and charms.has("seed") and not grounded and not air_jumped and not _busy_hands():
+		air_jumped = true
+		_jump()
+		Fx.burst(get_parent(), position, Gear.CHARMS.seed.color, 8, 1.5)
+	if pad.pressed("weapon"):
+		use_weapon()
 	if pad.pressed("dodge") and dodge_timer <= 0.0 and dash_data.is_empty() and ball_time <= 0.0:
 		_dodge(wish)
 	if pad.held("basic") and basic_timer <= 0.0 and ball_time <= 0.0:
@@ -312,6 +332,7 @@ func try_ability(slot: int) -> bool:
 	else:
 		cooldowns[slot] = ability.cd * maxf(0.5, 1.0 - haste_bonus - 0.03 * (level - 1))
 	score.casts += 1
+	Gear.on_ability(self, slot)
 	swing_time = 0.3
 	motion.cast()
 	chain.append({"what": ability.kind, "time": 3.0})
@@ -385,6 +406,7 @@ func _basic() -> void:
 	motion.strike(minf(0.32, rate))
 	chain.append({"what": "basic", "time": 2.0})
 	Abilities.basic(self)
+	Gear.on_basic(self)
 
 
 ## On a controller, A also revives and hops on. Those come first.
@@ -431,6 +453,7 @@ func _ivy(going: Vector3) -> Dictionary:
 
 func _climb(wall: Dictionary, going: Vector3) -> void:
 	climbing = wall
+	air_jumped = false
 	var into := going.dot(-wall.out)
 	var rate := 4.2 + move_speed() * 0.25
 	fall = rate * clampf(into / move_speed(), -1.0, 1.0)
@@ -503,6 +526,8 @@ func _slide(delta: float, motion_wanted: Vector3) -> void:
 		if fall < -7.0:
 			game.sfx.play("land")
 		fall = 0.0
+	if grounded:
+		air_jumped = false
 
 
 ## Bodies are solid: small bugs get shoved aside, a boss has to be walked round.
@@ -532,6 +557,7 @@ func _dodge(wish: Vector3) -> void:
 	dodge_time = 0.22 if heavy else (0.26 if nimble else 0.2)
 	invulnerable = maxf(invulnerable, 0.4 if heavy else (0.5 if nimble else 0.35))
 	dodge_dir = (wish if wish.length() > 0.2 else forward()).normalized() * (18.0 if heavy else (20.0 if nimble else 17.0))
+	Gear.on_dodge(self)
 	motion.roll(dodge_dir.normalized().rotated(Vector3.UP, -facing))
 	game.sfx.play("dodge_heavy" if heavy else "dodge")
 	if heavy:
@@ -621,6 +647,10 @@ func _animate(delta: float, wish: Vector3) -> void:
 	var hover := 0.35 if bug_id in ["firefly", "dragonfly", "hornet", "honeybee", "luna"] else 0.0
 	var hanging := not climbing.is_empty()
 	motion.step(delta, wish.length() * move_speed(), not grounded and not hanging, fall, 0.0 if hanging else hover)
+	if weapon_model:
+		weapon_model.rotation = Vector3(0.25 + sin(age * 2.0) * 0.05, facing, 0.0)
+		weapon_model.position = Vector3(0, 2.3 + sin(age * 2.6) * 0.1, 0) + Basis(Vector3.UP, facing) * Vector3(0.55, 0, 0.4)
+		weapon_model.visible = ball_time <= 0.0
 	lean_up = move_toward(lean_up, 1.35 if hanging else 0.0, delta * 7.0)
 	if lean_up > 0.0 and ball_time <= 0.0:
 		model.rotation.x += lean_up
@@ -702,6 +732,7 @@ func take_damage(amount: float, from: Vector3, kind: String, attacker: Node) -> 
 	score.hits_taken += 1
 	# A longer breather after a boss hit, so attacks can't chain into an instant knockout.
 	invulnerable = 0.6 if from_boss else 0.25
+	Gear.on_hurt(self, attacker)
 	motion.flinch()
 	game.sfx.play("hurt")
 	pad.rumble(0.4, 0.15)
@@ -781,6 +812,8 @@ func dealt_damage(target: Node3D, amount: float, _combo: bool) -> void:
 	score.damage += amount
 	if lifesteal_time > 0.0:
 		heal(amount * 0.35, null)
+	if charms.has("fang"):
+		heal(amount * 0.08, null)
 	if target.is_boss and info.line_when == "first":
 		say(20.0)
 
@@ -861,6 +894,57 @@ func add_powerup(kind: String) -> void:
 	if powerups.size() < 3:
 		powerups.append(kind)
 		picked["powerup"] = age
+
+
+func _card(text: String, seconds: float) -> void:
+	card_text = text
+	card_time = seconds
+
+
+func add_charm(kind: String) -> void:
+	charms.append(kind)
+	picked["charm"] = age
+	Gear.reshape(self)
+	_card("%s\n%s" % [Gear.CHARMS[kind].name.to_upper(), Gear.CHARMS[kind].desc], 4.0)
+
+
+func wants_part(which: String, number: int) -> bool:
+	return weapon == "" and not parts.get(which, []).has(number)
+
+
+## The third part of a set builds the weapon.
+func add_part(which: String, number: int) -> void:
+	if not parts.has(which):
+		parts[which] = []
+	parts[which].append(number)
+	picked["part"] = age
+	var info_now: Dictionary = Gear.WEAPONS[which]
+	if parts[which].size() < 3:
+		_card("%s\n%s: %d of 3" % [info_now.parts[number].to_upper(), info_now.name, parts[which].size()], 4.0)
+		return
+	weapon = which
+	weapon_wait = 0.0
+	weapon_model = Gear.wear(self)
+	_card("%s BUILT!\n%s. Press %s" % [info_now.name.to_upper(), info_now.desc, pad.label("weapon")], 6.0)
+	Fx.ring(get_parent(), position, 5.0, info_now.color, 0.9)
+	Fx.burst(get_parent(), position + Vector3(0, 1.5, 0), info_now.color, 26, 4.0)
+	game.banner("P%d built the %s!" % [index + 1, info_now.name], 3.5)
+	game.sfx.play("build")
+	pad.rumble(1.0, 0.5)
+
+
+func use_weapon() -> void:
+	if weapon == "" or weapon_wait > 0.0 or downed or ball_time > 0.0 or flurry > 0:
+		return
+	Gear.fire(self)
+
+
+func _note_area(delta: float) -> void:
+	area_age += delta
+	var here: String = game.area_at(position).get("name", "") if game.state == "prep" else ""
+	if here != area:
+		area = here
+		area_age = 0.0
 
 
 func use_powerup() -> void:

@@ -14,6 +14,7 @@ const Player = preload("res://scripts/player.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
 const Atmosphere = preload("res://scripts/atmosphere.gd")
+const Gear = preload("res://scripts/gear.gd")
 const Backyard = preload("res://scripts/backyard.gd")
 
 const WAVE_EVERY := 55.0
@@ -44,6 +45,7 @@ var ambient_timer := 0.0
 var pod_timer := 0.0
 var event_timer := 70.0
 var heights_timer := 45.0
+var parts_timer := 20.0
 var banner_text := ""
 var banner_time := 0.0
 var voice_time := 0.0
@@ -173,6 +175,7 @@ func start_match(picks: Array, tutorial := false) -> void:
 			if zone.has("small"):
 				_stock(zone, 4, 1)
 		_stock_heights()
+		_stock_parts()
 		for i in _ambient_wanted():
 			_spawn_ambient()
 		for i in 10:
@@ -404,6 +407,10 @@ func _run_prep(delta: float) -> void:
 	if heights_timer <= 0.0:
 		heights_timer = 45.0
 		_stock_heights()
+	parts_timer -= delta
+	if parts_timer <= 0.0:
+		parts_timer = 20.0
+		_stock_parts()
 	event_timer -= delta
 	if event_timer <= 0.0 and time_left > 30.0:
 		event_timer = EVENT_EVERY
@@ -412,8 +419,14 @@ func _run_prep(delta: float) -> void:
 	for item in loot.duplicate():
 		item.node.get_child(0).position.y = sin(Time.get_ticks_msec() / 350.0 + item.node.position.x) * 0.15
 		for p in players:
-			if not p.downed and p.position.distance_to(item.node.position - Vector3(0, 1.1, 0)) < 1.9 and _collect(p, item):
+			if p.downed or not _wants(p, item):
+				continue
+			var gap: float = p.position.distance_to(item.node.position - Vector3(0, 1.1, 0))
+			if gap < 1.9:
+				_collect(p, item)
 				break
+			if p.charms.has("stone") and gap < 9.0:
+				item.node.position = item.node.position.move_toward(p.position + Vector3(0, 1.1, 0), delta * 13.0)
 
 
 # The areas of the yard. Each has its own breakables (small ones, and a big tough
@@ -491,7 +504,7 @@ func _stock_heights() -> void:
 	for spot in yard.high:
 		var taken := loot.any(func(item: Dictionary) -> bool: return item.node.position.distance_to(spot) < 4.0)
 		if not taken and not nearest_player(spot, 12.0):
-			_drop_loot(spot, "", true)
+			_drop_loot(spot, "", "charm" if randf() < 0.45 else "power")
 			for i in 2:
 				_drop_loot(spot + Vector3(-1.3 + i * 2.6, 0, 0.6))
 
@@ -608,15 +621,18 @@ func enemy_died(e, attacker) -> void:
 			_drop_loot(e.position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
 		for p in players:
 			p.add_powerup(Data.POWERUPS.keys().pick_random())
+		_drop_loot(e.position + Vector3(0, 0, 2), "", "charm")
 		sfx.play("team")
 		banner("Golden beetle caught! Power-ups for everyone.", 3.5)
 	elif e.info.has("stat"):
-		# The big ones always hold a power-up, and two of their own stat.
-		_drop_loot(e.position, "", true)
+		# The big ones always hold a prize, and two of their own stat.
+		_drop_loot(e.position, "", "charm" if randf() < 0.45 else "power")
+		if e.hides != "":
+			_drop_loot(e.position + Vector3(0, 0, -2.5), e.hides, "part")
 		for i in 2:
 			_drop_loot(e.position + Vector3(-2.0 + i * 4.0, 0, 1.0), e.info.stat)
 	elif e.info.has("shape") or e.id == "pod":
-		_drop_loot(e.position, "", randf() < 0.22)
+		_drop_loot(e.position, "", "power" if randf() < 0.22 else "stat")
 	elif randf() < (0.3 if e.info.xp > 10 else 0.12):
 		_drop_loot(e.position)
 	if e.wave == wave and e.wave > 0:
@@ -628,43 +644,99 @@ func enemy_died(e, attacker) -> void:
 			sfx.play("levelup")
 
 
-## Leaves a stat patch, or a power-up, on whatever is below. No kind means any.
-func _drop_loot(at: Vector3, kind := "", power := false) -> void:
-	var book: Dictionary = Data.POWERUPS if power else Icons.STATS
+## Puts something to pick up on whatever is below. `type` is "stat", "power",
+## "charm" or "part"; no kind means any. Parts are named like "maul 2".
+func _drop_loot(at: Vector3, kind := "", type := "stat") -> void:
+	var book: Dictionary = {"stat": Icons.STATS, "power": Data.POWERUPS, "charm": Gear.CHARMS, "part": Gear.WEAPONS}[type]
+	if type == "charm" and kind == "":
+		# Only charms that somebody still needs.
+		var wanted := book.keys().filter(func(id: String) -> bool: return players.any(func(p) -> bool: return not p.charms.has(id)))
+		if wanted.is_empty():
+			type = "power"
+			book = Data.POWERUPS
+		else:
+			kind = wanted.pick_random()
 	if kind == "":
 		kind = book.keys().pick_random()
-	var tint: Color = book[kind].color
 	var node := Node3D.new()
 	at = yard.push_out(Vector3(clampf(at.x, -96, 96), at.y, clampf(at.z, -96, 96)), 0.8, false)
 	node.position = Vector3(at.x, yard.ground(at) + 1.1, at.z)
 	world.add_child(node)
-	# A badge with its icon that always faces the player. Power-ups are bigger.
-	var badge := Sprite3D.new()
-	badge.texture = Icons.badge(kind if power else "stat_" + kind, tint)
-	badge.pixel_size = (2.1 if power else 1.5) / badge.texture.get_width()
-	badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	badge.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-	badge.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	node.add_child(badge)
-	loot.append({"node": node, "kind": kind, "power": power})
+	if type == "part":
+		Gear.part_pickup(node, kind.get_slice(" ", 0), int(kind.get_slice(" ", 1)))
+	else:
+		# A badge with its icon that always faces the player. Rarer is bigger.
+		var badge := Sprite3D.new()
+		badge.texture = Icons.badge("stat_" + kind if type == "stat" else kind, book[kind].color)
+		badge.pixel_size = {"stat": 1.5, "power": 2.1, "charm": 2.3}[type] / badge.texture.get_width()
+		badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		badge.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		badge.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		node.add_child(badge)
+		if type == "charm":
+			Fx.hoop(node, Vector3.ZERO, 1.3, Color(book[kind].color, 0.9), 0.14).position.y = -0.9
+	loot.append({"node": node, "kind": kind, "type": type})
 
 
-## Returns false if the bug has no room for it.
-func _collect(p, item: Dictionary) -> bool:
-	if item.power and p.powerups.size() >= 3:
-		return false
+## Whether this bug has any use, or room, for it.
+func _wants(p, item: Dictionary) -> bool:
+	match item.type:
+		"power":
+			return p.powerups.size() < 3
+		"charm":
+			return not p.charms.has(item.kind)
+		"part":
+			return p.wants_part(item.kind.get_slice(" ", 0), int(item.kind.get_slice(" ", 1)))
+	return true
+
+
+func _collect(p, item: Dictionary) -> void:
 	loot.erase(item)
 	item.node.queue_free()
-	if item.power:
-		p.add_powerup(item.kind)
+	var color := Color.WHITE
+	match item.type:
+		"stat":
+			p.add_patch(item.kind)
+			color = Icons.STATS[item.kind].color
+			sfx.play("pickup")
+		"power":
+			p.add_powerup(item.kind)
+			color = Data.POWERUPS[item.kind].color
+			Fx.text(world, p.position, Data.POWERUPS[item.kind].name, color, 64)
+			sfx.play("ok")
+		"charm":
+			p.add_charm(item.kind)
+			color = Gear.CHARMS[item.kind].color
+			sfx.play("charm")
+		"part":
+			var weapon: String = item.kind.get_slice(" ", 0)
+			color = Gear.WEAPONS[weapon].color
+			sfx.play("charm")
+			p.add_part(weapon, int(item.kind.get_slice(" ", 1)))
+	if item.type != "stat":
 		p.score.loot += 1
-		Fx.text(world, p.position, Data.POWERUPS[item.kind].name, Data.POWERUPS[item.kind].color, 64)
-		sfx.play("ok")
-	else:
-		p.add_patch(item.kind)
-		sfx.play("pickup")
-	Fx.ring(world, p.position, 1.6, (Data.POWERUPS if item.power else Icons.STATS)[item.kind].color, 0.3)
-	return true
+	Fx.ring(world, p.position, 1.6, color, 0.3)
+
+
+## Keeps a copy of every weapon part that somebody still needs in the yard:
+## on a high place in a column of light, or hidden in something tough.
+func _stock_parts() -> void:
+	for weapon in Gear.WEAPONS:
+		for number in 3:
+			var kind := "%s %d" % [weapon, number]
+			var wanted := players.any(func(p) -> bool: return p.wants_part(weapon, number))
+			var out := loot.any(func(item: Dictionary) -> bool: return item.kind == kind)
+			var hidden := enemies.any(func(e) -> bool: return e.hides == kind)
+			if not wanted or out or hidden:
+				continue
+			var tough := enemies.filter(func(e) -> bool: return e.info.has("stat") and e.hides == "")
+			if randf() < 0.5 and not tough.is_empty():
+				tough.pick_random().hide_part(kind)
+				continue
+			var spots: Array = yard.high.filter(func(spot: Vector3) -> bool:
+				return not nearest_player(spot, 14.0) and not loot.any(func(item: Dictionary) -> bool: return item.type == "part" and item.node.position.distance_to(spot) < 6.0))
+			if not spots.is_empty():
+				_drop_loot(spots.pick_random() + Vector3(0, 0, -1.0), kind, "part")
 
 
 # --- tutorial --------------------------------------------------------------

@@ -23,6 +23,20 @@ const ART := {
 	"nectar": '<path d="M32 5 C44 22 51 31 51 41 A19 19 0 0 1 13 41 C13 31 20 22 32 5 Z"/><path d="M29 31 H35 V38 H42 V44 H35 V51 H29 V44 H22 V38 H29 Z" fill="#000" fill-opacity="0.45"/>',
 	"cap": '<path d="M32 5 L56 13 V31 C56 45 45 54 32 60 C19 54 8 45 8 31 V13 Z"/><path d="M32 14 L47 19 V31 C47 40 40 46 32 50 Z" fill="#000" fill-opacity="0.35"/>',
 	"sugar": '<path d="M37 4 L12 36 H28 L23 60 L52 25 H35 Z"/>',
+	# --- charms ---
+	"ember": '<path d="M44 12 C58 18 60 44 30 58 C18 63 8 58 5 52 C22 52 28 40 30 26 C32 17 38 12 44 12 Z"/><path d="M42 13 C40 6 46 2 54 3" %LINE%/>',
+	"frost": '<g %LINE%><path d="M32 4 V60 M8 18 L56 46 M56 18 L8 46 M24 9 L32 17 L40 9 M24 55 L32 47 L40 55"/></g>',
+	"echo": '<path d="M8 50 C6 26 20 8 36 10 C52 12 60 26 56 40 C53 52 40 56 32 50 C24 44 28 32 36 32 C42 32 44 38 40 42" %LINE%/>',
+	"lens": '<g %LINE%><circle cx="26" cy="26" r="18"/><path d="M40 40 L58 58"/></g><path d="M16 26 A10 10 0 0 1 26 16" %THIN%/>',
+	"amber": '<path d="M32 4 L54 20 L50 48 L32 60 L14 48 L10 20 Z"/><path d="M32 18 V44 M24 24 L40 38 M40 24 L24 38" stroke="#000" stroke-opacity="0.5" stroke-width="4"/>',
+	"seed": '<path d="M32 2 L46 16 H38 V24 H26 V16 H18 Z"/><path d="M16 30 H48 M48 38 H16 M16 46 H48" %LINE%/><path d="M12 53 H52 V60 H12 Z"/>',
+	"thorn": '<path d="M32 2 L38 20 L54 10 L46 26 L62 32 L46 38 L54 54 L38 44 L32 62 L26 44 L10 54 L18 38 L2 32 L18 26 L10 10 L26 20 Z"/>',
+	"fang": '<path d="M8 8 H28 C28 28 24 44 16 56 C10 40 7 24 8 8 Z M36 8 H56 C57 24 54 40 48 56 C40 44 36 28 36 8 Z"/>',
+	"stone": '<path d="M8 6 H24 V34 C24 46 40 46 40 34 V6 H56 V34 C56 66 8 66 8 34 Z"/><path d="M8 16 H24 M40 16 H56" stroke="#000" stroke-opacity="0.5" stroke-width="5"/>',
+	"fuzz": '<path d="M32 2 L36 14 L46 6 L45 19 L58 16 L50 27 L62 32 L50 37 L58 48 L45 45 L46 58 L36 50 L32 62 L28 50 L18 58 L19 45 L6 48 L14 37 L2 32 L14 27 L6 16 L19 19 L18 6 L28 14 Z"/><path d="M36 18 L24 34 H32 L28 46 L42 29 H34 Z" fill="#000" fill-opacity="0.5"/>',
+	# --- legendary weapons ---
+	"sunlance": '<path d="M60 4 L52 28 L36 12 Z"/><path d="M40 24 L10 54" %LINE%/><path d="M14 38 L26 50 L20 56 L8 44 Z"/>',
+	"maul": '<path d="M26 6 L58 38 L46 50 L14 18 Z"/><path d="M28 36 L6 58" %LINE%/><path d="M52 4 L44 14 H52 L46 24" %THIN%/>',
 	# --- tanks ---
 	"charge": '<path d="M5 20 H22 V28 H5 Z M1 34 H18 V42 H1 Z"/><path d="M24 50 C40 50 46 40 44 26 C43 18 47 11 58 7 C55 16 57 23 58 31 C60 48 46 60 24 58 Z"/>',
 	"guard": '<path d="M32 5 L56 13 V31 C56 45 45 54 32 60 C19 54 8 45 8 31 V13 Z M32 13 L16 18 V31 C16 40 23 46 32 51 C41 46 48 40 48 31 V18 Z" fill-rule="evenodd"/><path d="M32 21 L41 24 V32 C41 37 37 40 32 43 C27 40 23 37 23 32 V24 Z"/>',

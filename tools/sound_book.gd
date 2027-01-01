@@ -38,6 +38,12 @@ const BOOK := {
 	"boing": [3, 0.5, MID, "springy mushroom flings a bug up"],
 	"splash": [2, 0.7, MID, "bug belly-flops into the pond"],
 	"smash": [4, 0.42, MID, "a pot or pod bursts open and bits scatter"],
+	"charm": [1, 0.9, SOFT + 2.0, "wind chime: something magic found"],
+	"build": [1, 1.8, BIG - 1.0, "three parts clack together, then a fanfare"],
+	"beam": [2, 1.0, BIG, "sunlight focused into a roar"],
+	"thunder": [2, 1.5, BIG, "lightning cracks and rolls off"],
+	"zap": [3, 0.3, MID - 1.0, "static snap"],
+	"blast": [3, 0.5, MID + 1.0, "pepper pops in a puff of fire"],
 	"land": [3, 0.2, SOFT - 2.0, "light body drops into grass"],
 	"dodge": [3, 0.28, SOFT, "fast tumble through grass"],
 	"dodge_heavy": [2, 0.42, MID, "armoured shell rolling past"],
@@ -157,6 +163,41 @@ static func make(name: String, take: int) -> Synth:
 			s.bits(0.0, 0.1, 14, Synth.SHELL, 0.7, 1.7, 0.45)
 			s.air(0.0, 0.1, 3000, 800, 0.7, 0.7, 0.02, 1.8)
 			s.bits(0.1, 0.28, 10, Synth.STONE, 1.1, 2.0, 0.12)
+		"charm":
+			for i in 5:
+				s.pluck(i * 0.055, [E5, G5, A5, D6, G6][i], 0.5, 0.7)
+			s.air(0.0, 0.4, 3000, 6000, 1.0, 0.15, 0.4)
+			s.yard(0.3)
+		"build":
+			for i in 3:
+				s.struck(i * 0.13, Synth.METAL, 0.7, 0.8 + i * 0.15)
+				s.thump(i * 0.13, 190, 90, 0.08, 0.7)
+			for i in 4:
+				s.pluck(0.45 + i * 0.09, [C5, G5, C6, E6][i], 0.7, 1.1)
+			s.air(0.4, 0.9, 900, 4200, 0.9, 0.35, 0.3)
+			s.yard(0.35)
+		"beam":
+			s.thump(0.0, 170, 60, 0.3, 1.0)
+			s.rasp(0.0, 0.85, 320, 190, [[500.0, 2.0, 1.0], [1200.0, 2.5, 0.8], [2800.0, 2.0, 0.5]], 0.8, 0.25, 0.03, 1.2)
+			s.air(0.0, 0.8, 5200, 1100, 0.7, 0.8, 0.03, 1.4)
+			s.drive(1.3)
+			s.yard(0.25)
+		"thunder":
+			s.air(0.0, 0.07, 6500, 2200, 0.5, 1.5, 0.02, 1.5)
+			s.bits(0.0, 0.18, 24, Synth.STONE, 0.9, 2.2, 0.5, 1.4)
+			s.thump(0.02, 170, 45, 0.5, 1.4)
+			s.air(0.08, 1.35, 700, 160, 0.9, 1.1, 0.08, 1.5, 0.3, 11.0)
+			s.drive(1.5)
+			s.yard(0.4)
+		"zap":
+			s.air(0.0, 0.04, 6500, 3500, 0.6, 1.1, 0.03)
+			s.rasp(0.0, 0.24, s.vary(95), 70, [[1500.0, 2.0, 1.0], [3200.0, 2.0, 0.9]], 0.8, 0.6, 0.02, 1.6)
+			s.bits(0.02, 0.2, 8, Synth.SHELL, 1.8, 3.0, 0.25)
+		"blast":
+			s.thump(0.0, 190, 65, 0.25, 1.2)
+			s.air(0.0, 0.4, 2400, 450, 0.7, 1.1, 0.03, 1.8)
+			s.bits(0.05, 0.35, 12, Synth.SHELL, 1.2, 2.4, 0.2)
+			s.drive(1.2)
 		"land":
 			s.thump(0.0, 150, 75, 0.12, 0.8)
 			s.air(0.0, 0.14, 2200, 900, 0.7, 0.5, 0.05)

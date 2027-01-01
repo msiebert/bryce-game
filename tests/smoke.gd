@@ -147,6 +147,7 @@ func _moves() -> void:
 
 	await _heights(p)
 	await _breakables(p)
+	await _gear(p)
 
 	# A boss is solid.
 	game.start_boss()
@@ -231,6 +232,122 @@ func _breakables(p) -> void:
 	print("hits to break a log: ", hits[0], " with no Power, ", hits[1], " with full Power")
 	check(hits[0] < 40, "a tough thing can still be broken without the stat")
 	check(hits[0] >= hits[1] * 4, "tough things break sooner with the right stat")
+
+
+## Charms change moves, and three parts build a weapon.
+func _gear(p) -> void:
+	var Gear = load("res://scripts/gear.gd")
+	p.position = Vector3(0, 0, 4)
+	p.yaw = 0.0
+	p.facing = 0.0
+	p.knock = Vector3.ZERO
+	p.charms = []
+	p.ability_list = p.plain_abilities
+	p.parts = {}
+	p.weapon = ""
+	game.parts_timer = 9999.0
+	game.heights_timer = 9999.0
+	# Every weapon part starts out in the yard, in the open or inside something.
+	for item in game.loot.duplicate():
+		item.node.queue_free()
+	game.loot.clear()
+	for e in game.enemies:
+		e.queue_free()
+	game.enemies.clear()
+	for zone in game.ZONES:
+		if zone.has("small"):
+			game._stock(zone, 1, 1)
+	game._stock_parts()
+	for e in game.enemies.duplicate():
+		if e.info.has("stat"):
+			e.take_hit(100000.0, p)
+	var kinds: Array = game.loot.map(func(item: Dictionary) -> String: return item.kind)
+	for weapon in Gear.WEAPONS:
+		for number in 3:
+			check(kinds.has("%s %d" % [weapon, number]), "%s part %d is in the yard" % [weapon, number])
+	for item in game.loot.duplicate():
+		item.node.queue_free()
+	game.loot.clear()
+	for e in game.enemies:
+		e.queue_free()
+	game.enemies.clear()
+	await frames(2)
+
+	for kind in Gear.CHARMS:
+		game._drop_loot(p.position, kind, "charm")
+		await frames(2)
+		check(p.charms.has(kind), "picks up the charm " + kind)
+	game._drop_loot(p.position, "lens", "charm")
+	await frames(2)
+	check(game.loot.size() == 1, "a charm it already has is left for friends")
+	game.loot[0].node.queue_free()
+	game.loot.clear()
+	check(p.ability_list[0].reach > Data.BUGS.mantis.abilities[0].reach * 1.2, "the lens makes moves reach further")
+	check(p.ability_list[1].dur > Data.BUGS.mantis.abilities[1].dur * 1.4, "amber makes moves last longer")
+	game._drop_loot(p.position + Vector3(7, 0, 0), "cap")
+	await frames(60)
+	check(game.loot.is_empty(), "the lodestone pulls pickups in")
+
+	# Jump, and jump again in the air.
+	await _tap(0, "jump")
+	await frames(18)
+	await _tap(0, "jump")
+	var top := 0.0
+	for i in 60:
+		await physics_frame
+		top = maxf(top, p.position.y)
+	check(top > 3.6, "the spring seed gives a second jump (%.1f)" % top)
+	await frames(40)
+	var dummy = game.spawn_enemy("grub", p.position + Vector3(0, 0, -2.0))
+	dummy.max_hp = 100000.0
+	dummy.hp = dummy.max_hp
+	dummy.stun(99.0)
+	var hurt := func(act: Callable) -> float:
+		var was: float = dummy.hp
+		act.call()
+		return was - dummy.hp
+	var hits := []
+	for i in 4:
+		hits.append(hurt.call(p._basic))
+	check(hits[3] > hits[0] * 1.5, "the fourth basic attack explodes")
+	check(hurt.call(func() -> void: p._dodge(Vector3.ZERO)) > 0.0, "a dodge shocks what is close")
+	await frames(30)
+	p.invulnerable = 0.0
+	check(hurt.call(func() -> void: p.take_damage(5.0, dummy.position, "ground", dummy)) > 0.0, "thorns hurt the attacker")
+	p.hp = 20.0
+	dummy.take_hit(200.0, p)
+	check(p.hp > 20.0, "the fang heals from hits")
+	p.hp = p.max_hp
+	for i in 3:
+		p.cooldowns = [0.0, 0.0, 0.0, 0.0]
+		p.charm_count.moves = i
+		p.counter_time = 0.0
+		p.try_ability(1)
+	check(p.cooldowns[1] < 1.0, "the third move echoes")
+	p.counter_time = 0.0
+
+	for weapon in Gear.WEAPONS:
+		p.weapon = ""
+		p.parts = {}
+		for number in 3:
+			check(p.weapon == "", "no weapon before the last part")
+			game._drop_loot(p.position, "%s %d" % [weapon, number], "part")
+			await frames(2)
+		check(p.weapon == weapon, "three parts build the " + weapon)
+		dummy.position = p.position + Vector3(0, 0, -8)
+		p.yaw = 0.0
+		var was: float = dummy.hp
+		await _tap(0, "weapon")
+		await frames(40)
+		check(was - dummy.hp > 200.0 and p.weapon_wait > 5.0, weapon + " hits hard, then needs a rest")
+		p.weapon_model.queue_free()
+		p.weapon_model = null
+	p.charms = []
+	p.weapon = ""
+	p.parts = {}
+	p.ability_list = p.plain_abilities
+	dummy.queue_free()
+	game.enemies.clear()
 
 
 ## Every sound the code names exists, and every sound made is used somewhere.

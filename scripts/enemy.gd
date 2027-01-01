@@ -6,6 +6,7 @@ const Models = preload("res://scripts/models.gd")
 const Fx = preload("res://scripts/fx.gd")
 const Motion = preload("res://scripts/motion.gd")
 const Props = preload("res://scripts/props.gd")
+const Gear = preload("res://scripts/gear.gd")
 
 var game: Node
 var id := "aphid"
@@ -32,6 +33,7 @@ var age := 0.0
 var _naps := 0
 var _napped := 0.0
 var _nap_for := 1
+var hides := ""  # a weapon part inside, like "maul 2"
 var _mark_ring: Node3D
 
 
@@ -199,6 +201,14 @@ func _die(attacker: Node) -> void:
 		_tumble()
 	game.enemy_died(self, attacker)
 	queue_free()
+
+
+## Something glows inside: break it to get the part out.
+func hide_part(kind: String) -> void:
+	hides = kind
+	var light := Node3D.new()
+	add_child(light)
+	Gear.beam(light, Color(Gear.WEAPONS[kind.get_slice(" ", 0)].color, 1.0))
 
 
 ## Chunks of the thing fly off and bounce.
