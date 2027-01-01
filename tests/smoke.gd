@@ -45,8 +45,10 @@ func _run() -> void:
 		await _moves()
 		game.to_title()
 		await frames(2)
+		_sounds()
 		await _menus()
 		await _rules()
+	check(game.sfx.missing.is_empty(), "sounds that do not exist: %s" % [game.sfx.missing.keys()])
 	game.queue_free()
 	await frames(3)
 	print("SMOKE TEST (", part, "): ", "PASS" if failures.is_empty() else "%d FAILURES" % failures.size())
@@ -154,6 +156,22 @@ func _moves() -> void:
 	await frames(120)
 	game.pads[0].scripted_move = Vector2.ZERO
 	check(Vector2(p.position.x - game.boss.position.x, p.position.z - game.boss.position.z).length() > game.boss.body_radius(), "a boss can't be walked through")
+
+
+## Every sound the code names exists, and every sound made is used somewhere.
+func _sounds() -> void:
+	var book: Dictionary = load("res://tools/sound_book.gd").BOOK
+	var code := ""
+	for file in DirAccess.get_files_at("res://scripts"):
+		if file.ends_with(".gd"):
+			code += FileAccess.get_file_as_string("res://scripts/" + file)
+	for name in book:
+		check(game.sfx.has(name), "sound file missing: " + name)
+		var ending: String = name.get_slice("_", 1) if name.contains("_") else name
+		check(code.contains("\"%s\"" % name) or code.contains("\"_%s\"" % ending), "sound never used: " + name)
+	var calls := RegEx.create_from_string("sfx\\.play\\(\"(\\w+)\"")
+	for found in calls.search_all(code):
+		check(book.has(found.get_string(1)), "no such sound: " + found.get_string(1))
 
 
 func _menus() -> void:

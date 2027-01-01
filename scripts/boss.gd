@@ -134,7 +134,7 @@ func _swipe(delta: float) -> void:
 			swipe_age = 0.0
 			Fx.warn_circle(get_parent(), center, reach, 0.6)
 			_later(0.6, func() -> void:
-				game.sfx.play("swing", 0.5)
+				game.sfx.play("swat")
 				_circle_hit(center, reach, power * 0.5, "any", 10.0))
 			return
 
@@ -218,7 +218,7 @@ func _drop(center: Vector3, r: float, delay: float, damage: float, color: Color,
 	tween.tween_property(falling, "position:y", 0.5, delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tween.tween_callback(falling.queue_free)
 	_later(delay, func() -> void:
-		game.sfx.play("boom", 1.4)
+		game.sfx.play({"winter": "ice_fall", "autumn": "acorn"}.get(id, "clank"))
 		_circle_hit(center, r, damage, "air"))
 
 
@@ -245,7 +245,7 @@ func _attack(target: Node3D) -> void:
 	act = pick
 	act_age = 0.0
 	act_wind = {"winter": [1.1, 1.4, 1.3], "autumn": [1.3, 0.9, 0.2], "dog": [1.4, 1.2, 1.1], "mower": [1.3, 1.4, 2.0]}[id][pick]
-	game.sfx.play("cast", 0.5)
+	game.sfx.play(id + "_wind")
 	match id:
 		"winter":
 			if pick == 1:
@@ -261,7 +261,7 @@ func _attack(target: Node3D) -> void:
 				Fx.warn_line(world, position, position + dir * 22.0, 10.0, 1.3)
 				busy_time = 1.5
 				_later(1.3, func() -> void:
-					game.sfx.play("dodge", 0.4)
+					game.sfx.play("blizzard")
 					for i in 14:
 						Fx.burst(world, position + dir * (3.0 + i * 1.4) + Vector3(0, 1, 0), Color(0.85, 0.95, 1.0), 3, 2.5)
 					_cone_hit(dir, 22.0, power * 0.8, 22.0))
@@ -275,12 +275,14 @@ func _attack(target: Node3D) -> void:
 					var spot := from + dir * (4.0 + i * 4.0)
 					Fx.warn_circle(world, spot, 3.0, 0.9 + i * 0.25)
 					_later(0.9 + i * 0.25, func() -> void:
+						game.sfx.play("leaves")
 						Fx.burst(world, spot + Vector3(0, 1.5, 0), Color(0.9, 0.45, 0.1), 14, 3.0)
 						_circle_hit(spot, 3.0, power, "air", 10.0))
 				busy_time = 1.2
 			elif pick == 2:
 				game.banner("The Wraith vanishes... watch the leaves!", 1.6)
 				visible = false
+				game.sfx.play("vanish")
 				vanish_time = 2.0
 				busy_time = 2.6
 				var spot := at
@@ -293,6 +295,7 @@ func _attack(target: Node3D) -> void:
 					vanish_time = 0.0
 					visible = true
 					_keep_in_arena()
+					game.sfx.play("leaves", 0.8)
 					_circle_hit(spot, 4.5, power * 1.2, "ground", 14.0))
 			else:
 				game.banner("Acorn Drop!", 1.2)
@@ -313,7 +316,7 @@ func _attack(target: Node3D) -> void:
 				tween.tween_method(func(t: float) -> void:
 					position = start.lerp(landing, t) + Vector3(0, sin(t * PI) * 7.0, 0), 0.0, 1.0, 0.6)
 				_later(1.2, func() -> void:
-					game.sfx.play("boom", 0.7)
+					game.sfx.play("pounce")
 					_keep_in_arena()
 					_circle_hit(at, 6.0, power * 1.2, "ground", 18.0))
 			elif pick == 2:
@@ -321,7 +324,7 @@ func _attack(target: Node3D) -> void:
 				Fx.warn_line(world, position, position + dir * 18.0, 8.0, 1.1)
 				busy_time = 1.4
 				_later(1.1, func() -> void:
-					game.sfx.play("boom", 1.0)
+					game.sfx.play("dirt")
 					for i in 10:
 						Fx.burst(world, position + dir * (4.0 + i * 1.5) + Vector3(0, 0.6, 0), Color(0.45, 0.3, 0.18), 6, 2.5)
 					_cone_hit(dir, 18.0, power, 14.0))
@@ -330,7 +333,7 @@ func _attack(target: Node3D) -> void:
 				Fx.warn_circle(world, position, 11.0, 1.4)
 				busy_time = 1.6
 				_later(1.4, func() -> void:
-					game.sfx.play("boss", 2.0)
+					game.sfx.play("bark")
 					Fx.ring(world, position, 13.0, Color(1, 1, 1), 0.5)
 					_circle_hit(Vector3(position.x, 0, position.z), 11.0, power * 0.7, "air", 24.0))
 		"mower":
@@ -343,7 +346,7 @@ func _attack(target: Node3D) -> void:
 				Fx.warn_line(world, start, end, 7.0, 1.4)
 				busy_time = 2.5
 				_later(1.4, func() -> void:
-					game.sfx.play("boss", 1.5)
+					game.sfx.play("mower_charge")
 					var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 					tween.tween_property(self, "position", end, 0.8)
 					_lane_hit(start, end, 4.0, power * 1.2))
@@ -358,7 +361,7 @@ func _attack(target: Node3D) -> void:
 							if pull.length() < 18.0:
 								p.push(pull.normalized() * 6.0))
 				_later(2.0, func() -> void:
-					game.sfx.play("boom", 0.8)
+					game.sfx.play("blades")
 					_circle_hit(Vector3(position.x, 0, position.z), 7.0, power * 1.3, "ground", 14.0))
 			else:
 				game.banner("Debris Spray!", 1.2)
@@ -376,7 +379,7 @@ func _slam(at: Vector3, r: float, delay: float, damage: float, shout: String) ->
 	Fx.warn_circle(get_parent(), at, r, delay)
 	busy_time = delay + 0.3
 	_later(delay, func() -> void:
-		game.sfx.play("boom")
+		game.sfx.play("frost_slam")
 		_circle_hit(at, r, damage, "ground", 12.0))
 
 
@@ -392,12 +395,14 @@ func _lane_hit(from: Vector3, to: Vector3, half_width: float, damage: float) -> 
 
 func _overheat() -> void:
 	overheat_time = 5.0
+	game.sfx.play("steam")
 	game.banner("Overheated! Smash the engine cover!", 2.5)
 	revealed_time = maxf(revealed_time, 5.0)
 	Fx.burst(get_parent(), position + Vector3(0, 5, 0), Color(0.75, 0.75, 0.75), 20, 3.0)
 
 
 func _whiteout_pulse() -> void:
+	game.sfx.play("gust", 1.1)
 	Fx.ring(get_parent(), position, 24.0, Color(0.9, 0.97, 1.0), 1.0)
 	for p in game.standing_players():
 		p.take_damage(power * 0.18, position, "air", self)
@@ -432,7 +437,7 @@ func _crack(amount: float) -> void:
 			point.broken = true
 			point.node.visible = false
 			game.banner(point.name + " broken!", 2.0)
-			game.sfx.play("boom", 1.8)
+			game.sfx.play("break")
 			Fx.burst(get_parent(), point.node.global_position, Color(1.0, 0.9, 0.3), 25, 4.0)
 		return
 
@@ -452,7 +457,7 @@ func _team_combo(attacker: Node) -> void:
 		team_bonus_time = 6.0
 		team_cooldown = 18.0
 		game.banner("TEAM COMBO! +30% damage", 2.0)
-		game.sfx.play("levelup", 1.3)
+		game.sfx.play("team")
 		for p in game.players:
 			p.score.assists += 1
 

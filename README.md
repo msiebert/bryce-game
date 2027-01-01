@@ -48,3 +48,11 @@ Screenshots of the models and screens, saved to `%APPDATA%\Godot\app_userdata\Bo
 ```powershell
 godot --path . --resolution 1600x900 --script res://tests/screenshots.gd
 ```
+
+## Sounds
+
+Every sound is built in code from materials such as shell, wood, water, wings and engines. `tools/sound_book.gd` lists them all with their recipes. After changing one, remake the files in `sounds/`:
+
+```
+godot --headless --path . --script res://tools/make_sounds.gd
+```

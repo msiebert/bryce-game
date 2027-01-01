@@ -175,7 +175,7 @@ func start_match(picks: Array, tutorial := false) -> void:
 			_bury(_open_spot(ZONES[2]))
 		event_timer = minf(70.0, prep_seconds * 0.4)  # short matches get one too
 		banner(Data.BOSSES[boss_id].forecast, 7.0)
-	sfx.play("ok", 0.7)
+	sfx.play("start")
 
 
 func _pick_boss() -> String:
@@ -270,7 +270,7 @@ func start_boss() -> void:
 	intro_time = 3.5
 	boss.attack_timer = 5.0
 	banner("%s has arrived! Fight together!" % boss.info.name, 4.0)
-	sfx.play("boss")
+	sfx.play(boss_id + "_arrive")
 
 
 func boss_died() -> void:
@@ -469,7 +469,7 @@ func _dig() -> void:
 				Fx.burst(world, mound.position + Vector3(0, 0.6, 0), Color(0.92, 0.81, 0.55), 16, 3.5)
 				p.add_patch(Icons.STATS.keys().pick_random())
 				p.add_powerup(Data.POWERUPS.keys().pick_random())
-				sfx.play("pickup", 0.7)
+				sfx.play("dig")
 				break
 
 
@@ -490,7 +490,7 @@ func start_event(kind: String) -> void:
 				spawn_enemy("aphid", _spot_in([Vector3(0, 0, -24), Vector2(8, 5)]))
 				spawn_enemy("pod", _spot_in([Vector3(0, 0, -24), Vector2(10, 6)]), -1)
 			banner("Event: Feast by the flower bed!", 4.0)
-	sfx.play("levelup", 0.6)
+	sfx.play("event")
 
 
 func spawn_enemy(kind: String, spot: Vector3, wave_number := 0):
@@ -525,7 +525,7 @@ func _spawn_wave() -> void:
 		spawn_enemy(kind, spot, wave)
 	wave_left = count
 	banner("Wave %d is coming! Clear it for a power-up." % wave, 3.5)
-	sfx.play("boss", 2.2)
+	sfx.play("wave")
 
 
 func enemy_died(e, attacker) -> void:
@@ -552,6 +552,7 @@ func enemy_died(e, attacker) -> void:
 			_drop_loot(e.position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
 		for p in players:
 			p.add_powerup(Data.POWERUPS.keys().pick_random())
+		sfx.play("team")
 		banner("Golden beetle caught! Power-ups for everyone.", 3.5)
 	elif e.id == "pod" or randf() < (0.3 if e.info.xp > 10 else 0.12):
 		_drop_loot(e.position)
@@ -561,7 +562,7 @@ func enemy_died(e, attacker) -> void:
 			for p in players:
 				p.add_powerup(Data.POWERUPS.keys().pick_random())
 			banner("Wave cleared! Everyone gets a power-up. Save it or use it.", 3.5)
-			sfx.play("levelup", 0.8)
+			sfx.play("levelup")
 
 
 func _drop_loot(at: Vector3) -> void:
@@ -624,7 +625,7 @@ func _run_tutorial(delta: float) -> void:
 			# Every ability is ready for the next lesson.
 			p.cooldowns = [0.0, 0.0, 0.0, 0.0]
 			p.ult_charge = 1.0
-			sfx.play("pickup", 1.2)
+			sfx.play("ok")
 
 
 func tutorial_text(p) -> String:

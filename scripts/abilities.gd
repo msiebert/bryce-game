@@ -111,11 +111,11 @@ static func basic(p) -> void:
 		var from: Vector3 = p.position + Vector3(0, 1.2, 0)
 		var to: Vector3 = target.position + Vector3(0, 0.8 if not target.is_boss else 3.0, 0) if target else from + p.forward() * reach
 		var tint: Color = {"firefly": Color(1.0, 0.95, 0.3), "spider": Color(0.95, 0.95, 1.0)}.get(p.bug_id, Color(0.3, 0.9, 1.0))
-		p.game.sfx.play("swing", 1.6)
+		p.game.sfx.play("spit")
 		Fx.lob(world, from, to, tint, 0.35, 0.18, func() -> void:
 			if is_instance_valid(target) and target.alive():
 				target.take_hit(16.0 * p.power_scale(), p)
-				p.game.sfx.play("hit", 1.4), 0.3)
+				p.game.sfx.play("splat"), 0.3)
 		return
 	p.game.sfx.play("swing")
 	Fx.swipe(world, p.position, p.facing, reach, p.info.get("tint", p.color.lightened(0.5)))
@@ -141,7 +141,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				p.invulnerable = maxf(p.invulnerable, reach / 26.0 if ability.kind != "stampede" else reach / 26.0 + 0.5)
 			if ability.kind == "stampede" and p.game.boss:
 				p.game.boss.taunt(p, 5.0)
-			sfx.play("dodge", 0.6)
+			sfx.play({"roll": "dodge_heavy", "trail": "glow"}.get(ability.kind, "dash"))
 		"guard":
 			_guard(p, ability, combo)
 		"bulwark":
@@ -152,9 +152,10 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			for e in enemies_within(p, p.position, ability.radius):
 				e.stun(ability.stun)
 				e.take_hit(ability.dmg * p.power_scale(), p)
-			sfx.play("boom")
+			sfx.play("slam")
 		"stance":
 			p.stance_time = ability.dur
+			sfx.play("guard", 0.8)
 			Fx.ring(world, p.position, ability.radius, Color(0.5, 0.75, 1.0), 0.8)
 			var z := zone(p, p.position, 2.6, ability.dur, 0.5, Color(0.4, 0.7, 1.0, 0.25))
 			z.follow = p
@@ -164,7 +165,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 		"ball":
 			p.ball_time = ability.dur
 			p.set_meta("ball_hits", {})
-			sfx.play("boom", 1.6)
+			sfx.play("roll")
 		"grab":
 			var target := aim_enemy(p, ability.reach)
 			if not target:
@@ -177,7 +178,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			p.held_enemy = target
 			p.grab_time = stun_for
 			target.take_hit(ability.dmg * p.power_scale(), p, combo != "")
-			sfx.play("hit", 0.7)
+			sfx.play("grab")
 		"fling":
 			_fling(p, ability, combo)
 		"titan":
@@ -187,7 +188,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			Fx.lob(world, chest + Vector3(0, 2, 0), to, Color(0.55, 0.52, 0.5), 3.0, 0.7, func() -> void:
 				hit_area(p, to, ability.radius, ability.dmg, true)
 				Fx.burst(world, to + Vector3(0, 0.5, 0), Color(0.55, 0.52, 0.5), 20, 4.0)
-				sfx.play("boom", 0.8), 6.0)
+				sfx.play("boulder"), 6.0)
 		"slash":
 			var target := aim_enemy(p, ability.reach + 1.0)
 			if target:
@@ -202,12 +203,12 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				z.on_end = func(_z: Node) -> void:
 					if not p.downed:
 						Fx.swipe(world, p.position, p.facing + (i - 1) * 0.5, ability.reach, Color(0.75, 1.0, 0.45))
-						sfx.play("swing", 1.2 + i * 0.15)
+						sfx.play("slash", 0.95 + i * 0.08)
 						hit_front(p, ability.reach, ability.dmg)
 		"counter":
 			p.counter_time = ability.dur
 			Fx.ring(world, p.position, 2.0, Color(0.8, 1.0, 0.5), ability.dur)
-			sfx.play("shield", 1.5)
+			sfx.play("ready_blade")
 		"flurry":
 			var target := aim_enemy(p, ability.reach)
 			if not target:
@@ -219,9 +220,10 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 		"frenzy":
 			p.frenzy_time = ability.dur
 			Fx.burst(world, chest, Color(1.0, 0.3, 0.15), 14)
-			sfx.play("cast", 1.5)
+			sfx.play("frenzy")
 		"warbuzz":
 			p.lifesteal_time = ability.dur
+			sfx.play("frenzy", 0.9)
 			var z := zone(p, p.position, 1.8, ability.dur, 0.4, Color(1.0, 0.25, 0.1, 0.25))
 			z.follow = p
 		"healshot":
@@ -251,7 +253,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				if offset.length() <= ability.reach + e.radius and offset.normalized().dot(p.forward()) > 0.7:
 					e.slow(3.0)
 					e.take_hit(ability.dmg * p.power_scale(), p)
-			sfx.play("cast", 1.3)
+			sfx.play("spray")
 		"lucky":
 			_lucky(p, ability)
 		"honey":
@@ -261,16 +263,18 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			if combo == "pulse":
 				for a in allies_within(p, to, ability.radius + 2.0):
 					a.heal(25.0 * p.help_scale(), p)
-			sfx.play("heal", 0.8)
+			sfx.play("honey")
 		"jab":
 			var target := aim_enemy(p, ability.reach)
 			if target:
 				p.face(target.position)
 			Fx.swipe(world, p.position, p.facing, ability.reach, Color(1.0, 0.85, 0.2))
+			sfx.play("sting")
 			hit_front(p, ability.reach, ability.dmg, false, 0.6)
 		"swarm":
 			var z := zone(p, p.position, ability.radius, ability.dur, 0.6, Color(1.0, 0.8, 0.1, 0.12))
 			z.follow = p
+			sfx.play("swarm")
 			for i in 18:
 				var bee := S.ball(z, Vector3(0.35, 0.3, 0.45), Color(1.0, 0.75, 0.05), Vector3.ZERO, 0.8)
 				var r: float = randf_range(2.0, ability.radius * 0.8)
@@ -293,7 +297,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			if combo == "pulse":
 				for a in allies_within(p, to, ability.radius + 2.0):
 					a.heal(25.0 * p.help_scale(), p)
-			sfx.play("heal", 1.1)
+			sfx.play("dust")
 		"gust":
 			var target := aim_enemy(p, ability.reach)
 			if target:
@@ -305,14 +309,14 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				if offset.length() <= ability.reach + e.radius and offset.normalized().dot(p.forward()) > 0.6:
 					e.push(offset.normalized() * 24.0)
 					e.take_hit(ability.dmg * p.power_scale(), p)
-			sfx.play("dodge", 0.5)
+			sfx.play("gust")
 		"veil":
 			var z := zone(p, p.position, ability.radius, ability.dur, 0.6, Color(0.6, 0.8, 1.0, 0.18))
 			var dome := S.ball(z, Vector3(ability.radius * 2, ability.radius * 1.2, ability.radius * 2), Color(0.7, 0.85, 1.0, 0.16), Vector3.ZERO, 0.4)
 			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			z.add_to_group("veils")
 			z.on_tick = _heal_tick(p, ability.heal)
-			sfx.play("heal", 0.6)
+			sfx.play("moon")
 		"mark":
 			var target := aim_enemy(p, ability.reach)
 			if not target:
@@ -320,9 +324,10 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			p.face(target.position)
 			target.mark(ability.dur)
 			Fx.lob(world, chest, target.position + Vector3(0, 1.5, 0), Color(1.0, 0.95, 0.2), 0.5, 0.25, func() -> void: pass, 0.2)
-			sfx.play("cast", 1.8)
+			sfx.play("glow")
 			p.say(15.0)
 		"nova":
+			sfx.play("flash")
 			Fx.ring(world, p.position, ability.radius, Color(1.0, 0.98, 0.6), 0.6)
 			Fx.burst(world, chest, Color(1.0, 0.98, 0.6), 30, ability.radius * 0.6)
 			for e in enemies_within(p, p.position, ability.radius):
@@ -339,19 +344,22 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			ally.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(ally, "position", to, 0.25)
 			ally.invulnerable = maxf(ally.invulnerable, 0.8)
 			p.score.assists += 1
-			sfx.play("dodge", 1.4)
+			sfx.play("silk")
 		"sticky":
 			var target := aim_enemy(p, ability.reach)
 			if not target:
 				return false
 			p.face(target.position)
+			sfx.play("spit", 0.85)
 			Fx.lob(world, chest, target.position + Vector3(0, 1, 0), Color(0.95, 0.95, 1.0), 0.7, 0.25, func() -> void:
 				if is_instance_valid(target) and target.alive():
 					target.slow(4.0)
+					sfx.play("splat", 0.85)
 					target.take_hit(ability.dmg * p.power_scale(), p), 0.4)
 		"web":
 			var to := aim_ground(p, ability.reach)
 			var z := zone(p, to, ability.radius, ability.dur, 0.3, Color(1, 1, 1, 0.22))
+			sfx.play("web")
 			for i in 8:
 				var a := TAU * i / 8.0
 				S.rod(z, Vector3(0, 0.2, 0), Vector3(cos(a), 0, sin(a)) * ability.radius + Vector3(0, 0.2, 0), 0.06, Color.WHITE)
@@ -376,7 +384,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				for e in list:
 					e.mark(ability.dur)
 			Fx.ring(world, p.position, 10.0, Color(0.3, 0.9, 1.0), 0.7)
-			sfx.play("cast", 2.0)
+			sfx.play("focus")
 			p.say(15.0)
 		"airlift":
 			var ally := aim_ally(p, ability.reach, true)
@@ -394,7 +402,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				who.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_method(func(t: float) -> void:
 					who.position = start.lerp(end, t) + Vector3(0, sin(t * PI) * 4.0, 0), 0.0, 1.0, 0.7)
 			p.score.assists += 1
-			sfx.play("dodge", 1.2)
+			sfx.play("lift")
 		"whirl":
 			var to := aim_point(p, ability.reach)
 			var z := zone(p, to, ability.radius, ability.dur, 0.25, Color(0.6, 0.95, 1.0, 0.2))
@@ -406,13 +414,13 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 					e.push((area.position - flat(e.position)) * 4.0)
 					e.slow(0.5)
 					e.take_hit(ability.dmg * 0.25 * p.power_scale(), p)
-			sfx.play("dodge", 0.35)
+			sfx.play("tornado")
 		"pebble":
 			var to := aim_point(p, ability.reach)
 			p.face(to)
 			Fx.lob(world, chest, to + Vector3(0, 0.6, 0), Color(0.6, 0.58, 0.55), 0.8, 0.35, func() -> void:
 				hit_area(p, to, 1.5, ability.dmg)
-				sfx.play("hit", 0.6), 1.5)
+				sfx.play("pebble"), 1.5)
 		"wind":
 			if p.hp >= p.max_hp:
 				return false
@@ -422,7 +430,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 		"legs":
 			p.speed_time = ability.dur
 			Fx.burst(world, p.position + Vector3(0, 0.3, 0), Color.WHITE, 10)
-			sfx.play("dodge", 1.6)
+			sfx.play("legs")
 		_:
 			return false
 	return true
@@ -470,7 +478,7 @@ static func _guard(p, ability: Dictionary, combo: String) -> void:
 		for e in enemies_within(p, p.position, 4.0):
 			e.stun(1.0)
 			e.take_hit(40.0 * p.power_scale(), p, true)
-	p.game.sfx.play("shield")
+	p.game.sfx.play("guard")
 
 
 static func _bulwark(p, ability: Dictionary, combo: String) -> void:
@@ -486,7 +494,7 @@ static func _bulwark(p, ability: Dictionary, combo: String) -> void:
 		for e in enemies_within(p, at, 4.0):
 			e.push(p.camera_forward() * 20.0)
 			e.take_hit(40.0 * p.power_scale(), p, true)
-	p.game.sfx.play("shield", 0.7)
+	p.game.sfx.play("wall")
 
 
 static func _fling(p, ability: Dictionary, combo: String) -> void:
@@ -505,7 +513,7 @@ static func _fling(p, ability: Dictionary, combo: String) -> void:
 	var land := func() -> void:
 		hit_area(p, to, radius, damage, combo != "")
 		Fx.burst(world, to + Vector3(0, 0.5, 0), Color(1.0, 0.55, 0.1) if combo == "explode" else Color(0.6, 0.55, 0.5), 18 if combo == "explode" else 8, radius)
-		p.game.sfx.play("boom", 1.5)
+		p.game.sfx.play("slam", 1.15)
 	if holding:
 		held.stun(0.6)
 		var start: Vector3 = held.position
@@ -538,7 +546,7 @@ static func _lucky(p, ability: Dictionary) -> void:
 			a.heal(total * (1.0 - self_share * 0.6), p)
 	Fx.ring(p.get_parent(), p.position, ability.radius, Color(1.0, 0.35, 0.3), 0.8)
 	Fx.burst(p.get_parent(), p.position + Vector3(0, 1.5, 0), Color(1.0, 0.35, 0.3), 24, 5.0)
-	p.game.sfx.play("heal", 0.7)
+	p.game.sfx.play("heal", 0.85)
 
 
 # --- things that run over time --------------------------------------------
@@ -553,7 +561,7 @@ static func counter(p, attacker: Node) -> void:
 		if dist(attacker.position, p.position) <= p.ability_list[1].reach + attacker.radius + 3.0:
 			attacker.take_hit(p.ability_list[1].dmg * p.power_scale(), p, true)
 	Fx.swipe(p.get_parent(), p.position, p.facing, 3.5, Color(1.0, 1.0, 0.6))
-	p.game.sfx.play("hit", 0.6)
+	p.game.sfx.play("counter")
 
 
 static func flurry_hit(p) -> void:
@@ -569,7 +577,7 @@ static func flurry_hit(p) -> void:
 	p.flurry_timer = 0.09
 	p.face(target.position)
 	Fx.swipe(p.get_parent(), p.position, p.facing + randf_range(-0.6, 0.6), 3.5, Color(0.8, 1.0, 0.5))
-	p.game.sfx.play("swing", randf_range(1.2, 1.9))
+	p.game.sfx.play("slash", randf_range(0.95, 1.25))
 	target.take_hit(p.ability_list[3].dmg * p.power_scale(), p, p.flurry == 0)
 
 
@@ -597,7 +605,7 @@ static func dash_step(p, delta: float) -> void:
 			continue
 		d.hit.append(e)
 		e.take_hit(d.dmg * p.power_scale(), p, d.combo != "")
-		p.game.sfx.play("hit", 0.8)
+		p.game.sfx.play("hit_heavy")
 		if d.kind == "charge" and not e.is_boss:
 			e.push(d.dir * 28.0)
 		elif d.kind in ["roll", "stampede"]:

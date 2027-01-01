@@ -258,7 +258,7 @@ func add_charge(amount: float) -> void:
 	if ult_charge >= 1.0:
 		Fx.text(get_parent(), position, "ULT READY!", Color(1.0, 0.85, 0.2), 80)
 		Fx.ring(get_parent(), position, 2.5, Color(1.0, 0.85, 0.2), 0.6)
-		game.sfx.play("levelup", 1.6)
+		game.sfx.play("ult_ready")
 		pad.rumble(0.5, 0.2)
 
 
@@ -400,7 +400,7 @@ func _jump() -> void:
 	fall = JUMP_SPEED
 	motion.leap()
 	Fx.ring(get_parent(), position, 1.2, Color(0.9, 0.9, 0.8, 0.5), 0.25)
-	game.sfx.play("dodge", 1.5)
+	game.sfx.play("jump")
 
 
 ## Falls, lands and slides along whatever is solid.
@@ -412,6 +412,8 @@ func _slide(delta: float, motion_wanted: Vector3) -> void:
 	position.y = maxf(position.y, 0.0)
 	grounded = is_on_floor() or position.y <= 0.001
 	if grounded and fall < 0.0:
+		if fall < -7.0:
+			game.sfx.play("land")
 		fall = 0.0
 
 
@@ -443,7 +445,7 @@ func _dodge(wish: Vector3) -> void:
 	invulnerable = maxf(invulnerable, 0.4 if heavy else (0.5 if nimble else 0.35))
 	dodge_dir = (wish if wish.length() > 0.2 else forward()).normalized() * (18.0 if heavy else (20.0 if nimble else 17.0))
 	motion.roll(dodge_dir.normalized().rotated(Vector3.UP, -facing))
-	game.sfx.play("dodge", 0.7 if heavy else 1.0)
+	game.sfx.play("dodge_heavy" if heavy else "dodge")
 	if heavy:
 		for e in game.targets():
 			if not e.is_boss and e.position.distance_to(position) < e.radius + 2.5:
@@ -585,7 +587,7 @@ func take_damage(amount: float, from: Vector3, kind: String, attacker: Node) -> 
 	if blocker:
 		blocker.score.blocked += amount
 		Fx.text(get_parent(), position, "BLOCKED", Color(0.6, 0.8, 1.0), 56)
-		game.sfx.play("shield", 1.6)
+		game.sfx.play("block")
 		return false
 	if shield_time > 0.0:
 		score.blocked += amount
@@ -767,7 +769,7 @@ func use_powerup() -> void:
 			add_charge(0.3)
 			speed_time = 6.0
 	Fx.text(get_parent(), position, Data.POWERUPS[kind].name + "!", Data.POWERUPS[kind].color, 72)
-	game.sfx.play("heal", 1.3)
+	game.sfx.play("drink")
 
 
 func total_score() -> int:

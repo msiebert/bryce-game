@@ -161,6 +161,7 @@ func take_hit(amount: float, attacker: Node, combo := false) -> void:
 
 
 func _die(attacker: Node) -> void:
+	game.sfx.play("break" if is_boss else "squish")
 	Fx.burst(get_parent(), position + Vector3(0, 0.6, 0), info.color, 9)
 	_tumble()
 	game.enemy_died(self, attacker)
