@@ -6,6 +6,8 @@ extends RefCounted
 const RATE := 32000
 const NAMES := {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11}
 
+const KINDS := {"": [0, 4, 7], "m": [0, 3, 7], "7": [0, 4, 7, 10], "m7": [0, 3, 7, 10], "maj7": [0, 4, 7, 11]}
+
 # [partial, loudness, seconds it rings at middle C]
 const STRUCK := {
 	"marimba": [[1.0, 1.0, 0.55], [3.93, 0.28, 0.16], [9.2, 0.08, 0.05]],
@@ -14,6 +16,9 @@ const STRUCK := {
 	"guitar": [[1.0, 1.0, 1.0], [2.0, 0.7, 0.8], [3.0, 0.5, 0.55], [4.0, 0.25, 0.4], [5.0, 0.2, 0.3], [6.0, 0.12, 0.22], [7.0, 0.07, 0.16]],
 	"pan": [[1.0, 1.0, 0.6], [2.0, 0.6, 0.5], [3.01, 0.28, 0.3], [4.02, 0.16, 0.2], [5.9, 0.06, 0.1]],
 	"celesta": [[1.0, 1.0, 1.1], [3.0, 0.14, 0.5], [4.01, 0.3, 0.45], [8.1, 0.06, 0.15]],
+	"piano": [[1.0, 1.0, 1.3], [2.0, 0.5, 0.9], [3.01, 0.28, 0.6], [4.02, 0.16, 0.42], [5.04, 0.09, 0.3], [6.07, 0.05, 0.2]],
+	"twang": [[1.0, 1.0, 0.7], [2.0, 0.85, 0.55], [3.0, 0.7, 0.42], [4.0, 0.5, 0.32], [5.0, 0.38, 0.24], [6.0, 0.28, 0.18], [7.0, 0.2, 0.14], [8.0, 0.14, 0.1]],
+	"chime": [[1.0, 1.0, 1.6], [2.0, 0.5, 1.2], [2.76, 0.25, 0.7], [4.07, 0.2, 0.5], [5.4, 0.1, 0.3]],
 	"bass": [[1.0, 1.0, 1.1], [2.0, 0.55, 0.6], [3.0, 0.25, 0.35], [4.0, 0.12, 0.2]],
 }
 
@@ -28,15 +33,17 @@ const BLOWN := {
 	"choir": [[1.0, 0.55, 0.2, 0.28, 0.1], 0.35, 0.6, 0.004, 0.005],
 	"stab": [[1.0, 0.75, 0.6, 0.45, 0.34, 0.25, 0.18, 0.12, 0.08, 0.05], 0.015, 0.09, 0.0, 0.003],
 	"brass": [[1.0, 0.8, 0.7, 0.5, 0.35, 0.22, 0.14, 0.08], 0.05, 0.14, 0.002, 0.002],
+	"organ": [[1.0, 0.75, 0.5, 0.35, 0.0, 0.25, 0.0, 0.18], 0.01, 0.05, 0.007, 0.0],
 	"drive": [[1.0, 0.7, 0.45, 0.28, 0.16, 0.08], 0.008, 0.06, 0.0, 0.003],
 }
 
 # The balance between players, found by measuring the finished mixes: less
 # rumble at the bottom, more sparkle at the top.
 const DESK := {"bass": 0.5, "kick": 0.55, "boom": 0.55, "drive": 0.6, "tom": 0.8, "shaker": 4.5, "hat": 4.5, "bells": 3.5,
-	"cymbal": 2.5, "rise": 1.6, "rim": 2.0, "snare": 1.3, "clap": 1.6, "block": 1.5, "clave": 1.5}
+	"cymbal": 2.5, "rise": 1.6, "rim": 2.0, "snare": 1.3, "clap": 1.6, "brush": 1.3, "block": 1.5, "clave": 1.5}
 
 var beat: float  # seconds
+var per_bar := 4  # beats in a bar
 var count: int  # samples on the tape
 var swing := 0.0  # how late the off-beat eighths come, as a share of a beat
 var left := PackedFloat32Array()
@@ -46,9 +53,10 @@ var _made := {}
 var _rng := RandomNumberGenerator.new()
 
 
-func _init(bpm: float, bars: int, take: int) -> void:
+func _init(bpm: float, bars: int, take: int, beats := 4) -> void:
+	per_bar = beats
 	beat = 60.0 / bpm
-	count = int(round(bars * 4 * beat * RATE))
+	count = int(round(bars * per_bar * beat * RATE))
 	left.resize(count)
 	right.resize(count)
 	_room.resize(count)
@@ -63,12 +71,12 @@ static func hertz(midi: int) -> float:
 	return 440.0 * pow(2.0, (midi - 69) / 12.0)
 
 
-## Notes of a chord such as "Bm", stacked from the first one at or above `low`.
+## Notes of a chord such as "Bm" or "Cm7", stacked from the first one at or above `low`.
 static func chord(name: String, low: int) -> Array:
-	var minor := name.ends_with("m")
-	var root: int = NAMES[name.trim_suffix("m")]
+	var kind := name.substr(2) if name.substr(1, 1) == "#" else name.substr(1)
+	var root: int = NAMES[name.trim_suffix(kind)]
 	var notes := []
-	for step in [0, 3 if minor else 4, 7]:
+	for step in KINDS[kind]:
 		var note: int = root + step
 		while note < low:
 			note += 12
@@ -80,7 +88,7 @@ static func chord(name: String, low: int) -> Array:
 
 
 static func root(name: String, low: int) -> int:
-	var note: int = NAMES[name.trim_suffix("m")]
+	var note: int = NAMES[name.left(2) if name.substr(1, 1) == "#" else name.left(1)]
 	while note < low:
 		note += 12
 	return note
@@ -103,13 +111,13 @@ func tune(who: String, at: float, notes: String, gain: float, pan := 0.0, room :
 		at += beats
 
 
-## Drums from a row of steps, sixteen to a bar: x is a hit, o a soft one.
+## Drums from a row of steps, four to a beat: x is a hit, o a soft one.
 func drum(which: String, bar: int, steps: String, gain: float, pan := 0.0, room := 0.1) -> void:
 	for i in steps.length():
 		if steps[i] != ".":
 			if not _made.has(which):
 				_made[which] = _hit(which)
-			_lay(_made[which], bar * 4 + i * 0.25, gain * DESK.get(which, 1.0) * (0.45 if steps[i] == "o" else 1.0) * _rng.randf_range(0.85, 1.0), pan, room)
+			_lay(_made[which], bar * per_bar + i * 0.25, gain * DESK.get(which, 1.0) * (0.45 if steps[i] == "o" else 1.0) * _rng.randf_range(0.85, 1.0), pan, room)
 
 
 func _lay(sound: PackedFloat32Array, at: float, gain: float, pan: float, room: float) -> void:
@@ -247,6 +255,8 @@ func _hit(which: String) -> PackedFloat32Array:
 				for i in early.size():
 					out[i + k * 340] += early[i]
 			return out
+		"brush":
+			return _noise(0.22, 2500, 9000, 0.07, 0.9)
 		"shaker":
 			return _noise(0.09, 5000, 13000, 0.022, 1.3)
 		"hat":

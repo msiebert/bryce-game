@@ -14,6 +14,7 @@ var _player: AudioStreamPlayer
 var _stream: AudioStreamSynchronized
 var _fade := 0.0
 var _wanted := ""
+var _home := ""  # the season out in the yard
 
 
 func _ready() -> void:
@@ -36,10 +37,12 @@ func _ready() -> void:
 
 
 func play(which: String) -> void:
-	_wanted = which
+	_home = which
 
 
 func _process(delta: float) -> void:
+	# Winter is cozy while gathering, and rings the bells for the boss.
+	_wanted = "snowfall" if _home == "winter" and game and game.state in ["prep", "tutorial"] else _home
 	if _wanted != season:
 		# The old season bows out before the new one starts.
 		_fade = maxf(0.0, _fade - delta * 1.8)

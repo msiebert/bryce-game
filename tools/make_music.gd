@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays and records the music in tools/score.gd into music/, and checks it.
 ## godot --headless --path . --script res://tools/make_music.gd -- spring
-## With no season named, makes all four. Add --listen to also save a plain
+## With no piece named, makes them all. Add --listen to also save a plain
 ## .wav of each, calm first and then with the battle layer, in the temp folder.
 
 const Score = preload("res://tools/score.gd")
@@ -61,27 +61,26 @@ func _record(season: String) -> void:
 ## beat that clash with the chord under them.
 func _proofread(season: String) -> void:
 	var piece: Dictionary = Score.PIECES[season]
-	var names := Score.chords(season)
-	if names.size() != 32:
-		push_error("%s has %d chords" % [season, names.size()])
+	var beats_due: int = piece.get("beats", 4)
+	var bars := Score.bars(season)
+	if bars.size() != Score.chords(season).size() or bars.size() != piece.get("bars", 32):
+		push_error("%s has %d bars of tune and %d chords" % [season, bars.size(), Score.chords(season).size()])
 	var fits := 0
 	var all := 0
-	for part in [["a", 0], ["b", 16], ["c", 24]]:
-		var bars: PackedStringArray = piece[part[0]].split("|")
-		for i in bars.size():
-			var at := 0.0
-			var chord := Band.chord(names[part[1] + i], 0).map(func(n: int) -> int: return n % 12)
-			for word in bars[i].split(" ", false):
-				var beats := float(word.get_slice(":", 1))
-				if not word.begins_with("r"):
-					var inside: bool = Band.pitch(word.get_slice(":", 0)) % 12 in chord
-					all += 1
-					fits += int(inside)
-					if not inside and beats >= 1.0 and fmod(at, 2.0) == 0.0:
-						print("  %s %s bar %d: %s over %s" % [season, part[0], i + 1, word, names[part[1] + i]])
-				at += beats
-			if not is_equal_approx(at, 4.0):
-				push_error("%s %s bar %d lasts %.2f beats" % [season, part[0], i + 1, at])
+	for i in bars.size():
+		var at := 0.0
+		var chord := Band.chord(bars[i][1], 0).map(func(n: int) -> int: return n % 12)
+		for word in bars[i][0].split(" ", false):
+			var beats := float(word.get_slice(":", 1))
+			if not word.begins_with("r"):
+				var inside: bool = Band.pitch(word.get_slice(":", 0)) % 12 in chord
+				all += 1
+				fits += int(inside)
+				if not inside and beats >= 1.0 and at == 0.0:
+					print("  %s bar %d: %s over %s" % [season, i + 1, word, bars[i][1]])
+			at += beats
+		if not is_equal_approx(at, beats_due):
+			push_error("%s bar %d lasts %.2f beats" % [season, i + 1, at])
 	print("%s: %d of %d notes are in their chord" % [season, fits, all])
 
 
