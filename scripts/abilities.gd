@@ -168,6 +168,24 @@ static func _boiling_shot(p, target: Node3D) -> void:
 					e.take_hit(p.info.shot * 0.6 * p.power_scale(), p), 0.1)
 
 
+## Drops out of the air and cuts all round wherever it lands.
+static func _dive(p) -> void:
+	p.fall = -30.0
+	p.invulnerable = maxf(p.invulnerable, 0.5)
+	var z := zone(p, p.position, 0.1, 1.5, 0.03, Color.TRANSPARENT)
+	z.on_tick = func(area: Node) -> void:
+		if not p.grounded or p.downed:
+			return
+		area.on_tick = Callable()
+		area.queue_free()
+		Fx.ring(p.get_parent(), p.position, 5.0, Color(0.7, 1.0, 0.4), 0.5)
+		Fx.burst(p.get_parent(), p.position + Vector3(0, 0.4, 0), Color(0.6, 0.5, 0.3), 14, 3.5)
+		for e in enemies_within(p, p.position, 5.0):
+			e.stun(0.8)
+			e.take_hit(65.0 * p.power_scale(), p, true)
+		p.game.sfx.play("slam", 1.2)
+
+
 ## A blade of wind that cuts through everything in a line.
 static func _flying_scythe(p) -> void:
 	var world: Node = p.get_parent()
@@ -276,11 +294,22 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				hit_area(p, to, ability.radius, ability.dmg, true)
 				Fx.burst(world, to + Vector3(0, 0.5, 0), Color(0.55, 0.52, 0.5), 20, 4.0)
 				sfx.play("boulder"), 6.0)
+			if combo == "avalanche":
+				# Two more, one each side, a moment later.
+				var side: Vector3 = p.forward().cross(Vector3.UP) * (ability.radius + 1.0)
+				for i in 2:
+					var spot := floor_spot(p, to + side * (1.0 if i == 0 else -1.0))
+					Fx.lob(world, chest + Vector3(0, 2, 0), spot, Color(0.6, 0.5, 0.42), 2.2, 0.95 + i * 0.2, func() -> void:
+						hit_area(p, spot, ability.radius, ability.dmg * 0.5, true)
+						Fx.burst(world, spot + Vector3(0, 0.5, 0), Color(0.6, 0.5, 0.42), 14, 4.0)
+						sfx.play("boulder", 1.2), 7.0)
 		"slash":
 			var target := aim_enemy(p, 14.0 if combo == "wave" else ability.reach + 1.0)
 			if target:
 				p.face(target.position)
-			if combo == "wave":
+			if combo == "dive":
+				_dive(p)
+			elif combo == "wave":
 				_flying_scythe(p)
 			elif combo == "spin":
 				Fx.ring(world, p.position, 4.5, Color(0.7, 1.0, 0.4))
@@ -322,7 +351,13 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			z.on_tick = func(area: Node) -> void: hit_area(p, area.position, area.radius, ability.dmg)
 			sfx.play("steam", 1.5)
 		"boil":
-			p.boil_time = ability.dur
+			p.boil_time = ability.dur + (2.5 if combo == "boilover" else 0.0)
+			if combo == "boilover":
+				Fx.ring(world, p.position, 7.0, Color(1.0, 0.55, 0.15), 0.6)
+				Fx.burst(world, chest, Color(1.0, 0.8, 0.6, 0.8), 26, 5.0)
+				for e in enemies_within(p, p.position, 7.0):
+					e.push(flat(e.position - p.position).normalized() * 16.0)
+					e.take_hit(60.0 * p.power_scale(), p, true)
 			p.heat = 0.0
 			p.overheated = false
 			sfx.play("steam")
@@ -336,7 +371,12 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			Fx.lob(world, chest, ally.position + Vector3(0, 1, 0), Color(0.5, 0.95, 1.0), 0.6, 0.45, func() -> void:
 				if is_instance_valid(ally):
 					ally.heal(amount, p)
-					if combo == "dew":
+					if combo == "rescue":
+						ally.shield_time = maxf(ally.shield_time, 2.0)
+						if p != ally:
+							p.heal(amount * 0.6, p)
+						Fx.ring(world, ally.position, 2.5, Color(1.0, 0.5, 0.45))
+					elif combo == "dew":
 						var pool := zone(p, ally.position, 3.5, 5.0, 0.6, Color(0.5, 0.95, 1.0, 0.4))
 						pool.on_tick = _heal_tick(p, 7.0)
 					elif combo == "pulse":
@@ -372,7 +412,15 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			var to := aim_ground(p, ability.reach)
 			var z := zone(p, to, ability.radius, ability.dur, 0.6, Color(1.0, 0.72, 0.1, 0.45))
 			z.on_tick = _heal_tick(p, ability.heal)
-			if combo == "pulse":
+			if combo == "trap":
+				# Sweet for friends, a sticky and stinging mess for everyone else.
+				var soothe := _heal_tick(p, ability.heal)
+				z.on_tick = func(area: Node) -> void:
+					soothe.call(area)
+					for e in enemies_within(p, area.position, area.radius):
+						e.slow(1.0)
+						e.take_hit(9.0 * p.power_scale(), p, true)
+			elif combo == "pulse":
 				for a in allies_within(p, to, ability.radius + 2.0):
 					a.heal(25.0 * p.help_scale(), p)
 			sfx.play("honey")
@@ -399,8 +447,10 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				heal_tick.call(area)
 				hit_area(p, area.position, area.radius, ability.dmg)
 		"cloud":
-			var to := aim_ground(p, ability.reach)
-			var z := zone(p, to, ability.radius, ability.dur, 0.6, Color(0.7, 1.0, 0.85, 0.3))
+			var to: Vector3 = p.position if combo == "storm" else aim_ground(p, ability.reach)
+			var z := zone(p, to, ability.radius, ability.dur + (2.0 if combo == "storm" else 0.0), 0.6, Color(0.7, 1.0, 0.85, 0.3))
+			if combo == "storm":
+				z.follow = p  # goes along with the moth
 			for i in 14:
 				var a := randf() * TAU
 				var r: float = sqrt(randf()) * ability.radius

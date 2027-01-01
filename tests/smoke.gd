@@ -123,6 +123,7 @@ func _moves() -> void:
 			var past: float = (Vector2(p.position.x, p.position.z) - thing.at).dot(way)
 			if not jump and past > 0.0:
 				walked += 1
+				print("walked through ", thing, ", ended at ", p.position)
 			if jump and past < -half:
 				stuck += 1
 	print("low obstacles: ", things.size(), ", walked through: ", walked, ", could not be jumped: ", stuck)
@@ -381,7 +382,7 @@ func _teammates() -> void:
 	await frames(2)
 
 
-## Each Mantis and Ladybug combo goes off, and does what its card says.
+## Each front liner and healer combo goes off, and does what its card says.
 func _combos() -> void:
 	game.next_boss = ""
 	var winters := 0
@@ -389,18 +390,24 @@ func _combos() -> void:
 		winters += int(game._pick_boss() == "winter")
 	check(absf(winters / 4000.0 - 0.25) < 0.04, "winter comes a quarter of the time (%d in 4000)" % winters)
 	game.next_boss = "dog"
-	for id in ["mantis", "ladybug"]:
+	var book := {
+		"mantis": {"spin": ["basic", "basic", 0], "flurry": ["countered", 0], "wave": ["dodge", 0], "finale": [0, "basic", 3], "dive": ["jump", 0]},
+		"stag": {"longgrab": ["basic", 0], "explode": [0, 1], "avalanche": [1, 3]},
+		"bombardier": {"puddle": ["basic", "basic", "basic", "basic", "basic", "basic", 0], "super": [1, 0], "boilover": [0, 3]},
+		"ladybug": {"pulse": ["basic", 0], "burst": ["basic", "basic", 1], "dew": [1, 0], "luckyday": [0, 3], "rescue": ["dodge", 0]},
+		"honeybee": {"pulse": ["basic", 0], "trap": [1, 0]},
+		"luna": {"pulse": ["basic", 0], "storm": [1, 0]},
+	}
+	for id in book:
 		game.start_match([{"bug": id, "shared": 0}, {"bug": "rhino", "shared": 0, "cpu": true}])
 		game.event_timer = 999.0
 		game.wave_timer = 999.0
 		game.ambient_timer = 999.0
 		var p = game.players[0]
 		var friend = game.players[1]
-		p.combos_known = 4
-		check(p.combo_cards().size() == 4, id + " has four combos")
-		var orders: Array = [["basic", "basic", 0], ["countered", 0], ["dodge", 0], [0, "basic", 3]] if id == "mantis" else [["basic", 0], ["basic", "basic", 1], [1, 0], [0, 3]]
-		var names: Array = ["spin", "flurry", "wave", "finale"] if id == "mantis" else ["pulse", "burst", "dew", "luckyday"]
-		for n in 4:
+		p.combos_known = 5
+		check(p.combo_cards().size() == book[id].size(), id + " has a card for each combo")
+		for name in book[id]:
 			for e in game.enemies.duplicate():
 				e.queue_free()
 			game.enemies.clear()
@@ -411,29 +418,37 @@ func _combos() -> void:
 			p.invulnerable = 99.0
 			friend.invulnerable = 99.0
 			friend.hp = friend.max_hp * 0.3
-			var far = game.spawn_enemy("grub", p.position + Vector3(0, 0, -11 if names[n] == "wave" else -2.5))
+			var far = game.spawn_enemy("grub", p.position + Vector3(0, 0, -11 if name == "wave" else -2.5))
 			far.hp = 9000.0
 			far.max_hp = 9000.0
 			p.chain.clear()
+			p.dash_data = {}
+			p.flurry = 0
+			p.held_enemy = null
+			p.heat = 0.0
+			p.overheated = false
+			await frames(2)
 			p.ult_charge = 1.0
 			var made: int = p.score.combos
-			for step in orders[n]:
+			for step in book[id][name]:
 				p.cooldowns = [0.0, 0.0, 0.0, 0.0]
 				if step is int:
-					check(p.try_ability(step), "%s: %s can be cast" % [id, names[n]])
+					check(p.try_ability(step), "%s: %s can be cast" % [id, name])
 				elif step == "basic":
 					p._basic()
+				elif step == "jump":
+					p._jump()
 				elif step == "dodge":
 					p._dodge(Vector3.ZERO)
 				else:
 					p.chain.append({"what": step, "time": 3.0})
-				await frames(3)
-			check(p.score.combos == made + 1, "%s: %s counts as one combo" % [id, names[n]])
-			if names[n] == "luckyday":
+				await frames(25 if step is int and id in ["bombardier", "stag"] else 3)
+			check(p.score.combos == made + 1, "%s: %s counts as one combo" % [id, name])
+			if name == "luckyday":
 				check(friend.shield_time > 2.0, "a lucky day shields friends")
 			await frames(90)
-			if names[n] in ["wave", "burst", "finale"]:
-				check(far.hp < 9000.0, "%s hurts" % names[n])
+			if name in ["wave", "burst", "finale", "dive", "avalanche", "boilover", "trap"]:
+				check(far.hp < 9000.0, "%s hurts" % name)
 	game.next_boss = ""
 	game.to_title()
 
@@ -560,6 +575,7 @@ func _camps() -> void:
 func _events() -> void:
 	game.next_boss = "dog"
 	var seen := {}
+	game.events._bag.clear()
 	for i in Data.EVENTS.size():
 		seen[game.events.pick()] = true
 	check(seen.size() == Data.EVENTS.size(), "no event comes back before all the others have been")
@@ -579,6 +595,45 @@ func _events() -> void:
 			"lesson":
 				p.gain_xp(10)
 				check(p.xp == old[3] + 20, "experience counts double")
+			"tiny":
+				check(p.motion.size.x < 0.7, "tiny bugs are tiny")
+			"parade":
+				check(game.events._things.size() > 8, "ants march")
+				var ant = game.events._things[0]
+				var was: Vector3 = ant.position
+				await frames(60)
+				check(ant.position.distance_to(was) > 1.5, "an ant parade moves")
+				ant.take_hit(9999.0, p)
+				check(game.loot.size() > old[1], "a marching ant drops its prize")
+			"sprinkler":
+				var head: Node3D = game.events._things[0]
+				p.position = head.position + Vector3(8, 1.5, 0)
+				for i in 150:
+					p.position = head.position + Vector3(8, 1.5, 0)
+					p.fall = 0.0
+					await physics_frame
+				check(game.events._hops.get(p, 0) > 0, "jumping a jet counts")
+			"wisps":
+				p.ult_charge = 0.0
+				p.position = game.events._things[0].position - Vector3(0, 1.2, 0)
+				await frames(3)
+				check(p.ult_charge > 0.1, "a wisp charges the ultimate")
+			"bird":
+				game.events._strike(Vector3(30, 0, 0))
+				check(game.loot.size() > old[1], "a missed peck leaves something")
+			"bounty":
+				var outlaw = game.events._things[0]
+				check(not game.goals().is_empty() and outlaw.max_hp > 500.0, "an outlaw is pointed out")
+				outlaw.take_hit(99999.0, p)
+				await frames(3)
+				check(game.loot.size() > old[1] + 2, "catching the outlaw pays")
+			"hill":
+				var before_it: float = p.power_bonus + p.haste_bonus + p.health_bonus + p.speed_bonus
+				for i in 330:
+					p.position = game.events.goal.at
+					p.hp = p.max_hp
+					await physics_frame
+				check(p.power_bonus + p.haste_bonus + p.health_bonus + p.speed_bonus > before_it, "holding the hill pays")
 			"springy":
 				await frames(3)
 				await _tap(0, "jump")
@@ -604,6 +659,7 @@ func _events() -> void:
 			await physics_frame
 		check(game.events.kind == "", kind + " ends")
 		check(p.motion.size == Vector3.ONE, kind + " leaves bugs their own size")
+		check(game.events._things.is_empty(), kind + " tidies up")
 		if kind == "fruit":
 			check(game.loot.size() > old[1] or p.score.loot > 0, "falling fruit leaves loot")
 	game.next_boss = ""

@@ -31,26 +31,27 @@ var _was_at := Vector3.ZERO
 var haste := 1.0  # below 1 means shorter waits between attacks
 
 
+var _calls := 2  # times it still calls its bugs
+
+
 func setup_boss(p_game: Node, p_id: String, team: float) -> void:
 	game = p_game
 	id = p_id
 	is_boss = true
 	info = Data.BOSSES[id]
-	# Bosses keep pace with how much the team grew while gathering.
-	var levels := 0.0
-	for p in game.players:
-		levels += p.level - 1
-	var growth: float = levels / maxi(1, game.players.size())
-	# The boss grows far less than the team does, so time spent levelling pays off.
+	# Bosses keep pace with what the team gained while gathering, so being strong
+	# helps (health, quicker moves) but never makes the fight a formality.
+	var might: float = game.team_growth() * game.team_bite()
+	var tough: float = 1.0 + 0.7 * (game.team_toughness() - 1.0)
 	# Each extra player makes the boss tougher, harder hitting and busier.
 	var extra := team - 1.0
 	var mode: Dictionary = Data.DIFFICULTY[game.difficulty]
-	haste = (1.0 - 0.08 * extra) * mode.wait
-	max_hp = info.health * 640.0 * (1.0 + 0.9 * extra) * (1.0 + 0.02 * growth) * mode.health
+	haste = maxf(0.6, 1.0 - 0.12 * extra) * mode.wait
+	max_hp = info.health * 800.0 * (1.0 + 3.2 * extra) * might * mode.health
 	hp = max_hp
 	pace = mode.pace
 	speed_rating = info.speed
-	power = info.damage * 6.0 * (1.0 + 0.05 * extra) * (1.0 + 0.01 * growth) * mode.damage
+	power = info.damage * 4.3 * (1.0 + 0.45 * extra) * tough * mode.damage
 	radius = 4.0 if id == "mower" or id == "dog" else (3.5 if id == "chicken" else 3.0)
 	model = Models.boss(id)
 	if id == "mower":
@@ -199,7 +200,7 @@ func _cone_hit(dir: Vector3, reach: float, damage: float, shove: float) -> void:
 
 func _attack(target: Node3D) -> void:
 	attack_count += 1
-	var enraged := hp < max_hp * 0.4
+	var enraged := hp < max_hp * 0.5
 	attack_timer = ((1.2 if enraged else 1.8) - (0.4 if id == "mower" else 0.0)) * haste
 	var world := get_parent()
 	# Half the time it goes for where its target is heading, not where it stands.
@@ -490,8 +491,22 @@ func take_hit(amount: float, attacker: Node, combo := false) -> void:
 	if not alive() or vanish_time > 0.0:
 		return
 	super.take_hit(amount, attacker, combo)
+	if alive() and _calls > 0 and hp < max_hp * (0.66 if _calls == 2 else 0.33):
+		_calls -= 1
+		_call_help()
 	_crack(amount * (2.5 if combo else 0.5) * (2.0 if revealed_time > 0.0 else 1.0))
 	_team_combo(attacker)
+
+
+## Twice in a fight its own bugs come running.
+func _call_help() -> void:
+	var count: int = 2 + game.players.size()
+	for i in count:
+		var a := TAU * i / count + age
+		var bug = game.spawn_enemy(info.minions[i % info.minions.size()], Vector3(cos(a), 0, sin(a)) * 20.0, 1)
+		bug.rouse()
+	game.banner("%s calls for help!" % info.name, 2.0)
+	game.sfx.play("wave")
 
 
 func _crack(amount: float) -> void:

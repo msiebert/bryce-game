@@ -228,7 +228,7 @@ func _combo_list() -> String:
 		return ""
 	var text := "\n\nYOUR COMBOS"
 	for i in cards.size():
-		text += "\n%s%s" % ["" if p.combos_known > i else "(level %d)  " % (2 * i + 2), cards[i]]
+		text += "\n%s%s" % ["" if p.combos_known > i else "(level %d)  " % p.COMBO_LEVELS[i], cards[i]]
 	return text
 
 

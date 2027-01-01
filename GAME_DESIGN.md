@@ -43,7 +43,9 @@ A large backyard seen from a bug's size, 200 bug lengths across. Crossing it tak
 | Potting Corner | South-west | Upturned pots to a watering can | Little pots | Old urn (Speed) |
 
 - **Climbing:** walk into ivy to climb it, jump to spring off. Steps are never more than one jump apart. Orange mushrooms throw a bug about 9 up.
-- **High places** always hold a power-up and two stat patches, refilled after about 45 seconds.
+- **The house** stands along the south fence. Nobody can go in, but its balcony can be reached by the garden stairs or the ivy, and the awning above it by boxes and shelves. Pots and loot wait up there, and so do wasps. Strings of lights hang all over it.
+- **The house tree** beside it has boughs to climb and a tire swing. In winter it is a Christmas tree.
+- **High places** always hold a power-up (or a charm) and one stat patch, refilled after about 80 seconds.
 - **Breakables** drop a stat patch or a power-up. Tough ones show the badge of the stat that breaks them: with none of it they take about 7 times as many hits as with a full bar. They always drop a power-up and two patches of that stat.
 - **Falling in the pond** flings a bug back to the shore. Nobody gets hurt.
 
@@ -258,10 +260,13 @@ The Firefly's full kit is in its own section below.
 | Praying Mantis | Poised Strike counter, then Scythe Slash | Lunging flurry |
 | Praying Mantis | Dodge, then Scythe Slash | Flying scythe: a blade of wind that cuts a long line |
 | Praying Mantis | Scythe Slash, hit, then Thousand Cuts | Grand finale: ends in a blast all around |
+| Praying Mantis | Jump, then Scythe Slash in the air | Dive cut: crashes down and cuts all round |
 | Stag Beetle | Hit, then Pincer Grab | Longer stun |
 | Stag Beetle | Fling right after a grab | The thrown target explodes on impact |
+| Stag Beetle | Fling, then Titan Throw | Avalanche: two more boulders |
 | Bombardier Beetle | Six shots, then Scald Burst | Leaves a boiling puddle |
 | Bombardier Beetle | Steam Jet, then Scald Burst | Superheated: double damage, longer reach |
+| Bombardier Beetle | Scald Burst, then the ultimate | Boilover: a blast all round, and it lasts longer |
 
 | Healer | Combo | Result |
 |---|---|---|
@@ -269,8 +274,11 @@ The Firefly's full kit is in its own section below.
 | Ladybug | Hit, hit, Spot Spray | Sticky burst: sprays all around and stuns |
 | Ladybug | Spot Spray, then Dewdrop Shot | Morning dew: leaves a healing puddle |
 | Ladybug | Dewdrop Shot, then Lucky Spots | Lucky day: shields the team for 3 seconds |
+| Ladybug | Dodge, then Dewdrop Shot | Quick rescue: also shields them and heals the Ladybug |
+| Honeybee | Stinger Jab, then Honey Drop | Honey trap: the puddle also slows and stings enemies |
+| Luna Moth | Wing Gust, then Moon Dust | Moonstorm: the cloud follows the moth and lasts longer |
 
-One combo unlocks every second level (2, 4, 6, 8). The pause menu lists them.
+Combos unlock at levels 2, 4, 6, 7 and 8. The pause menu lists them.
 
 Other roles: tanks chain a hit into a block for a counter-bash, and healers land a hit then heal for a bonus pulse.
 
@@ -406,7 +414,8 @@ Choices made while building, where the notes above left something open. Any of t
 - Health is 60 + 20 x the health rating. Speed is 3.8 + 0.42 x the speed rating.
 - Levels go to 8. Each adds 7% power and health and shortens cooldowns by 3%.
 - Nearby teammates share 70% of experience, so healers keep up.
-- Boss health is rating x 720. Each extra player adds 90% of that health, 5% more damage and 8% shorter waits between attacks. For each level the team gained, on average, boss health also rises 2% and damage 1%, so leveling up pays off.
+- Boss health is rating x 800, and each extra player adds 320% of that, 45% more damage and 12% shorter waits. It also grows with the team's power, and boss damage with 70% of the team's extra health, so a maxed team still gets a real fight. A team of only healers meets a smaller boss.
+- A boss gets angry at half health, and calls its bugs for help at two thirds and one third.
 - About half of a boss's attacks aim where a bug is heading. Warnings are 20% shorter on Medium and 32% shorter on Hard. Below 60% health each attack is followed by an aftershock to jump over.
 - Minions grow through the gathering phase, up to 80% more health and 70% more damage, and chase fast enough to catch a bug that only walks away.
 - Tanks take 30% less damage from bosses, and a boss hit gives a 0.6 second breather.
@@ -418,9 +427,20 @@ Choices made while building, where the notes above left something open. Any of t
 - The coming boss is hinted at as the match starts, and its minions appear in the yard.
 - A wave arrives every 55 seconds. Clearing it gives everyone a power-up.
 - Power-ups can be saved, up to 3: Nectar (full heal), Bottle Cap (shield), Sugar Rush (cooldowns ready and faster).
-- Each area restocks its breakables through the match. Four stat patches raise power, cooldown speed, health or movement.
-- An event every 55 seconds or so. None repeats until all eleven have been: nectar rain, a golden beetle, a feast, falling fruit, fog, giant bugs, a springy lawn, a jackpot, a race, buried treasure and double experience.
-- **Camps** need the whole team. One guardian at a time digs in, in one of eight areas, and hits on it barely count until every standing player is inside its ring. Beating it gives everyone a bonus for the rest of the match, boss included:
+- Each area restocks its breakables through the match. Four stat patches raise power, cooldown speed, health or movement. It takes 30 of one kind to fill its bar, so nobody fills them all early.
+- An event about every 100 seconds, so about three a match. None repeats until all eighteen have been, even across matches: nectar rain, a golden beetle, a feast, falling fruit, fog, giant bugs, a springy lawn, a jackpot, a race, buried treasure, double experience, and:
+
+| Event | What happens |
+|---|---|
+| Ant parade | Ants march by in single file, each carrying a prize |
+| Sprinkler | Three jets of water sweep round. Jump them: every third jump pays |
+| Wisps | Glowing wisps drift about. Each one charges the ultimate |
+| Hungry bird | A beak comes down where bugs are heading. Hide under something, or dodge and take what it dug up |
+| Wanted | A giant outlaw is marked. Beat it in time for a charm and more |
+| Tiny bugs | Everyone is small, quick and harder to hurt |
+| Hold the hill | Standing in the ring pays out every 5 seconds, and brings more bugs |
+
+- **Camps** need the whole team. One guardian at a time digs in, in one of eight areas, and hits on it barely count until every standing player is inside its ring. A guardian grows with the team too, calls for help three times, and below half health follows each slam with another. Beating it gives everyone a bonus for the rest of the match, boss included:
 
 | Camp | Guardian | Bonus |
 |---|---|---|
@@ -442,7 +462,7 @@ Choices made while building, where the notes above left something open. Any of t
 - Attacks are marked on the ground before they land.
 - Boss weak points crack fastest from combos and while revealed. Breaking one slows the boss and makes it take more damage.
 - A team combo is different roles hitting the boss within 4 seconds: +30% damage for a short time.
-- Tank combo: basic attack, then the block. Healer combo: basic attack, then the first move. Front liner combos unlock at levels 2 and 4.
+- Tank combo: basic attack, then the block. Healer combo: basic attack, then the first move. Combos unlock at levels 2, 4, 6, 7 and 8.
 - Lucky Spots shifts its split gradually as the Ladybug loses health.
 - The Autumn Wraith can be beaten without a Firefly.
 

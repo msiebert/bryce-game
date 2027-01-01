@@ -238,6 +238,13 @@ const EVENTS := {
 	"race": {"name": "Race", "seconds": 40.0, "text": "Race to %s! First one there wins a charm."},
 	"treasure": {"name": "Treasure", "seconds": 40.0, "text": "Treasure is buried in %s! Dig it up."},
 	"lesson": {"name": "Double experience", "seconds": 30.0, "text": "Double experience! Get hunting."},
+	"parade": {"name": "Ant parade", "seconds": 30.0, "text": "An ant parade! They're carrying prizes."},
+	"sprinkler": {"name": "Sprinkler", "seconds": 28.0, "text": "Sprinkler! Jump over the jets for prizes."},
+	"wisps": {"name": "Wisps", "seconds": 32.0, "text": "Glowing wisps! Each one charges your ultimate."},
+	"bird": {"name": "Hungry bird", "seconds": 26.0, "text": "A hungry bird! Dodge its beak or hide under something."},
+	"bounty": {"name": "Wanted", "seconds": 50.0, "text": "WANTED: a giant outlaw! Beat it before it gets away."},
+	"tiny": {"name": "Tiny bugs", "seconds": 25.0, "text": "You're TINY! Quick as lightning and hard to hurt."},
+	"hill": {"name": "Hold the hill", "seconds": 40.0, "text": "Hold the ring in %s! Stay in it for prizes."},
 }
 
 const POWERUPS := {

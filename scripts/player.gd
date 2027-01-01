@@ -25,6 +25,8 @@ const CAMERA_DISTANCE := 9.5
 const EYES := 1.7  # how high a bug sees from in first person
 const Paws = preload("res://scripts/paws.gd")
 const MAX_LEVEL := 8
+const COMBO_LEVELS := [2, 4, 6, 7, 8]  # when each combo unlocks
+const PATCHES := 30.0  # pickups it takes to fill a stat
 
 var game: Node
 var pad
@@ -186,7 +188,12 @@ func power_scale() -> float:
 		buff *= 1.5
 	if cpu:
 		buff *= cpu_might
-	return (0.05 + info.damage * 0.15) * (1.0 + 0.07 * (level - 1) + power_bonus) * buff * _might()
+	return (0.05 + info.damage * 0.15) * growth() * buff
+
+
+## How much stronger than at the start, from levels, pickups and camps.
+func growth() -> float:
+	return (1.0 + 0.07 * (level - 1) + power_bonus) * _might()
 
 
 func help_scale() -> float:
@@ -221,7 +228,7 @@ func airborne() -> bool:
 
 
 func move_speed() -> float:
-	var speed: float = (3.8 + info.speed * 0.42) * (1.0 + speed_bonus) * (1.1 if game.boons.has("swift") else 1.0)
+	var speed: float = (3.8 + info.speed * 0.42) * (1.0 + speed_bonus) * (1.1 if game.boons.has("swift") else 1.0) * (1.4 if game.events.kind == "tiny" else 1.0)
 	if speed_time > 0.0:
 		speed *= 1.5
 	if trail_speed_time > 0.0:
@@ -428,7 +435,9 @@ func _combo_for(kind: String) -> String:
 	var found := ""
 	match bug_id:
 		"mantis":
-			if kind == "slash" and combos_known >= 3 and not chain.is_empty() and chain.back().what == "dodge":
+			if kind == "slash" and combos_known >= 5 and not grounded:
+				found = "dive"
+			elif kind == "slash" and combos_known >= 3 and not chain.is_empty() and chain.back().what == "dodge":
 				found = "wave"
 			elif kind == "flurry" and combos_known >= 4 and _count("slash") >= 1 and _count("basic") >= 1:
 				found = "finale"
@@ -437,7 +446,9 @@ func _combo_for(kind: String) -> String:
 			elif kind == "slash" and combos_known >= 2 and _count("countered") >= 1:
 				found = "flurry"
 		"ladybug":
-			if kind == "lucky" and combos_known >= 4 and _count("healshot") >= 1:
+			if kind == "healshot" and combos_known >= 5 and not chain.is_empty() and chain.back().what == "dodge":
+				found = "rescue"
+			elif kind == "lucky" and combos_known >= 4 and _count("healshot") >= 1:
 				found = "luckyday"
 			elif kind == "healshot" and combos_known >= 3 and _count("cone") >= 1:
 				found = "dew"
@@ -446,18 +457,26 @@ func _combo_for(kind: String) -> String:
 			elif kind == "healshot" and combos_known >= 1 and _count("basic") >= 1:
 				found = "pulse"
 		"stag":
-			if kind == "grab" and combos_known >= 1 and _count("basic") >= 1:
+			if kind == "titan" and combos_known >= 3 and _count("fling") >= 1:
+				found = "avalanche"
+			elif kind == "grab" and combos_known >= 1 and _count("basic") >= 1:
 				found = "longgrab"
 			elif kind == "fling" and combos_known >= 2 and held_enemy:
 				found = "explode"
 		"bombardier":
-			if kind == "scald" and combos_known >= 2 and _count("jet") >= 1:
+			if kind == "boil" and combos_known >= 3 and _count("scald") >= 1:
+				found = "boilover"
+			elif kind == "scald" and combos_known >= 2 and _count("jet") >= 1:
 				found = "super"
 			elif kind == "scald" and combos_known >= 1 and _count("basic") >= 6:
 				found = "puddle"
 		_:
 			if role == "tank" and combos_known >= 1 and (kind == "guard" or kind == "bulwark") and _count("basic") >= 1:
 				found = "bash"
+			elif kind == "honey" and combos_known >= 2 and _count("jab") >= 1:
+				found = "trap"
+			elif kind == "cloud" and combos_known >= 2 and _count("gust") >= 1:
+				found = "storm"
 			elif role == "healer" and combos_known >= 1 and kind in ["healshot", "honey", "cloud"] and _count("basic") >= 1:
 				found = "pulse"
 	return found
@@ -471,18 +490,20 @@ func combo_cards() -> Array:
 	match bug_id:
 		"mantis":
 			return ["Spin finisher: %s, %s, then %s" % [a, a, b], "Counter flurry: land a Poised Strike, then %s" % b,
-					"Flying scythe: %s to dodge, then %s" % [pad.label("dodge"), b], "Grand finale: %s, %s, then %s" % [b, a, u]]
+					"Flying scythe: %s to dodge, then %s" % [pad.label("dodge"), b], "Grand finale: %s, %s, then %s" % [b, a, u],
+					"Dive cut: jump, then %s in the air" % b]
 		"ladybug":
 			return ["Bonus pulse: %s, then %s" % [a, b], "Sticky burst: %s, %s, then %s" % [a, a, c],
-					"Morning dew: %s, then %s" % [c, b], "Lucky day: %s, then %s" % [b, u]]
+					"Morning dew: %s, then %s" % [c, b], "Lucky day: %s, then %s" % [b, u],
+					"Quick rescue: %s to dodge, then %s" % [pad.label("dodge"), b]]
 		"stag":
-			return ["Long grab: %s, then %s" % [a, b], "Explosive throw: %s, then %s" % [b, c]]
+			return ["Long grab: %s, then %s" % [a, b], "Explosive throw: %s, then %s" % [b, c], "Avalanche: %s, then %s" % [c, u]]
 		"bombardier":
-			return ["Boiling puddle: hold %s, then %s" % [a, b], "Superheated blast: %s, then %s" % [c, b]]
+			return ["Boiling puddle: hold %s, then %s" % [a, b], "Superheated blast: %s, then %s" % [c, b], "Boilover: %s, then %s" % [b, u]]
 	if role == "tank":
 		return ["Counter bash: %s, then %s" % [a, c]]
 	if role == "healer":
-		return ["Bonus pulse: %s, then %s" % [a, b]]
+		return ["Bonus pulse: %s, then %s" % [a, b], ("Honey trap: %s, then %s" if bug_id == "honeybee" else "Moonstorm: %s, then %s") % [c, b]]
 	return []
 
 
@@ -791,7 +812,7 @@ func _update_camera(delta: float) -> void:
 		paws.step(delta, clampf(Vector2(velocity.x, velocity.z).length() / 6.0, 0.0, 1.0) if grounded else 0.0)
 		return
 	var back := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 1)
-	var distance := CAMERA_DISTANCE * (1.6 if game.boss else (1.35 if game.events.kind == "giant" or game.near_camp(self) else 1.0))
+	var distance := CAMERA_DISTANCE * (1.6 if game.boss else (1.35 if game.events.kind == "giant" or game.near_camp(self) else (0.75 if game.events.kind == "tiny" else 1.0)))
 	var pivot := position + Vector3(0, 2.0, 0)
 	var wanted := pivot + back * distance
 	var query := PhysicsRayQueryParameters3D.create(pivot, wanted, 1)
@@ -856,7 +877,7 @@ func take_damage(amount: float, from: Vector3, kind: String, attacker: Node) -> 
 	reduction *= game.veil_factor(position)
 	if game.boons.has("shell"):
 		reduction *= 0.85
-	if game.events.kind == "giant":
+	if game.events.kind in ["giant", "tiny"]:
 		reduction *= 0.6
 	var from_boss: bool = is_instance_valid(attacker) and attacker.is_boss
 	if role == "tank" and from_boss:
@@ -984,7 +1005,7 @@ func gain_xp(amount: int) -> void:
 		Fx.ring(get_parent(), position, 3.0, Color(1.0, 0.9, 0.3))
 		game.sfx.play("levelup")
 		var cards := combo_cards()
-		var unlock := level / 2 if level % 2 == 0 else 0
+		var unlock: int = COMBO_LEVELS.find(level) + 1
 		if unlock > 0 and unlock <= cards.size() and unlock > combos_known:
 			combos_known = unlock
 			card_text = "LEVEL %d - NEW COMBO\n%s" % [level, cards[unlock - 1]]
@@ -1014,16 +1035,16 @@ func add_patch(kind: String) -> void:
 	picked[kind] = age
 	match kind:
 		"cap":
-			power_bonus = minf(0.6, power_bonus + 0.04)
+			power_bonus = minf(0.6, power_bonus + 0.6 / PATCHES)
 		"dew":
-			haste_bonus = minf(0.3, haste_bonus + 0.025)
+			haste_bonus = minf(0.3, haste_bonus + 0.3 / PATCHES)
 			heal(15.0, null)
 		"heart":
-			health_bonus = minf(0.5, health_bonus + 0.05)
-			max_hp += base_max_hp * 0.05
-			hp = minf(max_hp, hp + base_max_hp * 0.1)
+			health_bonus = minf(0.5, health_bonus + 0.5 / PATCHES)
+			max_hp = _full_health()
+			hp = minf(max_hp, hp + base_max_hp * 0.05)
 		_:
-			speed_bonus = minf(0.3, speed_bonus + 0.03)
+			speed_bonus = minf(0.3, speed_bonus + 0.3 / PATCHES)
 
 
 func add_powerup(kind: String) -> void:

@@ -30,17 +30,24 @@ const BLOOMS := {
 
 var yard: Node3D
 var heights
+var _dice := RandomNumberGenerator.new()  # its own, so the yard stays laid out as it was
+var _bulbs := [[], [], [], []]  # one list of spots for each color
+var _wires: Array[Transform3D] = []
+var _hung := 0
 
 
 func build(p_yard: Node3D, p_heights) -> void:
 	yard = p_yard
 	heights = p_heights
+	_dice.seed = 4
 	_walls()
 	_roof()
 	_openings()
 	_balcony()
 	_stairs()
 	_furniture()
+	_tree(Vector3(-13, 0, 85))
+	_string_lights()
 
 
 func _part(size: Vector3, color: Color, at: Vector3, finish := "paint") -> MeshInstance3D:
@@ -71,7 +78,7 @@ func _walls() -> void:
 	_part(Vector3(wide + 1, 3.6, 1.0), Color(0.42, 0.41, 0.4), Vector3(MIDDLE, 1.8, FACE + 0.1), "stone")
 	for i in 24:
 		for k in 2:
-			_part(Vector3(2.5, 1.5, 0.5), Color(0.62, 0.6, 0.57).darkened(yard.decor.randf_range(0.0, 0.25)), Vector3(LEFT + 1.0 + i * 2.85 + k * 1.3, 0.9 + k * 1.75, FACE - 0.4), "stone")
+			_part(Vector3(2.5, 1.5, 0.5), Color(0.62, 0.6, 0.57).darkened(_dice.randf_range(0.0, 0.25)), Vector3(LEFT + 1.0 + i * 2.85 + k * 1.3, 0.9 + k * 1.75, FACE - 0.4), "stone")
 	_part(Vector3(wide + 1.5, 1.1, 1.0), TRIM, Vector3(MIDDLE, 36.4, FACE))
 	# Gutter and drainpipe.
 	_part(Vector3(wide + 7, 1.4, 1.2), TRIM, Vector3(MIDDLE, TALL - 0.4, FACE - 3.2))
@@ -147,9 +154,9 @@ func _bloom_box(top: Vector3, wide: float, deep := 1.8) -> void:
 	_part(Vector3(wide, 1.3, deep), BOARD.darkened(0.15), top - Vector3(0, 0.65, 0), "wood")
 	var colors: Array = BLOOMS[yard.season]
 	for i in int(wide / 0.9):
-		var at := top + Vector3(-wide / 2.0 + 0.5 + i * 0.9, 0.15, yard.decor.randf_range(-0.3, 0.3))
+		var at := top + Vector3(-wide / 2.0 + 0.5 + i * 0.9, 0.15, _dice.randf_range(-0.3, 0.3))
 		S.dress(S.ball(yard, Vector3(1.1, 0.8, 1.0), Color(0.24, 0.52, 0.2), at), "plant")
-		S.dress(S.ball(yard, Vector3.ONE * yard.decor.randf_range(0.5, 0.75), colors[i % 2], at + Vector3(0, 0.5, -0.15)), "petal")
+		S.dress(S.ball(yard, Vector3.ONE * _dice.randf_range(0.5, 0.75), colors[i % 2], at + Vector3(0, 0.5, -0.15)), "petal")
 
 
 func _openings() -> void:
@@ -168,9 +175,9 @@ func _openings() -> void:
 		_part(Vector3(2.5, 4.6, 0.3), Color(0.6, 0.15, 0.14), door + Vector3(x, 4.0, -0.6))
 		S.box(yard, Vector3(2.5, 4.4, 0.3), LIT, door + Vector3(x, 10.4, -0.6), 0.8)
 	S.dress(S.ball(yard, Vector3.ONE * 0.9, Color(0.95, 0.75, 0.3), door + Vector3(3.0, 6.6, -0.9)), "metal")
-	_part(Vector3(8, 0.9, 4.2), Color(0.62, 0.6, 0.57), Vector3(32, 0.45, FACE - 2.4), "stone")
-	yard._hurdle(Vector3(8, 0.9, 4.2), Vector3(32, 0, FACE - 2.4))
-	_part(Vector3(5.4, 0.12, 2.6), Color(0.5, 0.36, 0.2), Vector3(32, 0.96, FACE - 2.6), "fur")
+	_part(Vector3(8, 1.1, 4.2), Color(0.62, 0.6, 0.57), Vector3(32, 0.55, FACE - 2.4), "stone")
+	yard._hurdle(Vector3(8, 1.1, 4.2), Vector3(32, 0, FACE - 2.4))
+	_part(Vector3(5.4, 0.12, 2.6), Color(0.5, 0.36, 0.2), Vector3(32, 1.16, FACE - 2.6), "fur")
 	# The glass doors on to the balcony, curtains drawn.
 	var glass := Vector3(32, 18, FACE - 0.4)
 	_part(Vector3(13.6, 11.4, 0.7), TRIM, glass + Vector3(0, 5.7, 0))
@@ -232,7 +239,7 @@ func _balcony() -> void:
 	_part(Vector3(44, 0.1, 15), Color(0.52, 0.5, 0.47), Vector3(DECK.x, 0.05, DECK.z), "stone")
 	for i in 11:
 		for k in 4:
-			_part(Vector3(3.6, 0.1, 3.3), Color(0.72, 0.68, 0.62).darkened(yard.decor.randf_range(0.0, 0.16)), Vector3(WEST + 2.0 + i * 4.0, 0.08, FRONT + 2.6 + k * 3.7), "stone")
+			_part(Vector3(3.6, 0.1, 3.3), Color(0.72, 0.68, 0.62).darkened(_dice.randf_range(0.0, 0.16)), Vector3(WEST + 2.0 + i * 4.0, 0.08, FRONT + 2.6 + k * 3.7), "stone")
 	# Ivy up a lattice at the west end.
 	var lattice := Vector3(15, 18, FRONT + 0.5)
 	heights._deck(Vector3(9, 18, 1.0), lattice)
@@ -254,7 +261,8 @@ func _balcony() -> void:
 func _stairs() -> void:
 	var low := Vector3(88, 0, 95.6)
 	var top := Vector3(EAST - 0.3, 18, 95.6)
-	heights._ramp(low, top, 5.0, BOARD.darkened(0.25))
+	# It ends just above the boards, so nobody trips on the edge.
+	heights._ramp(low, Vector3(EAST - 0.6, 18.35, 95.6), 5.0, BOARD.darkened(0.25))
 	var along := top - low
 	for i in 30:
 		var at := low + along * ((i + 0.5) / 30.0)
@@ -302,14 +310,14 @@ func _furniture() -> void:
 	# Up to the awning: two boxes, a planter, and two shelves on the wall.
 	var crate := BOARD.lightened(0.1)
 	var way := [Vector3(47, 18, 92.5)]
-	for step in [[Vector3(51, 20, 88.0), 2.0], [Vector3(49.5, 22, 91.8), 4.0], [Vector3(48.0, 24, 97.6), 0.0], [Vector3(43.8, 26, 97.8), 0.0], [Vector3(41.6, 28, 97.8), 0.0]]:
+	for step in [[Vector3(51, 20, 88.0), 2.0], [Vector3(49.5, 22, 91.8), 4.0], [Vector3(49.8, 24, 97.6), 0.0], [Vector3(45.8, 26, 97.6), 0.0], [Vector3(41.8, 28, 97.6), 0.0]]:
 		var top: Vector3 = step[0]
 		if step[1] > 0.0:
 			heights._box(Vector3(3.8, step[1], 3.8), top, crate, "wood")
 			for y in [0.25, step[1] - 0.25]:
 				_part(Vector3(4.0, 0.4, 4.0), crate.darkened(0.25), Vector3(top.x, 18 + y, top.z), "wood")
 		else:
-			heights._box(Vector3(3.6, 0.5, 4.4), top, crate, "wood")
+			heights._box(Vector3(3.0, 0.5, 4.4), top, crate, "wood")
 			S.dress(S.rod(yard, top + Vector3(0, -0.4, -1.2), Vector3(top.x, top.y - 2.2, FACE - 0.4), 0.2, Color(0.13, 0.13, 0.15)), "metal")
 		way.append(top)
 	var awning := Vector3(31.8, 30, 97.2)
@@ -323,8 +331,172 @@ func _furniture() -> void:
 	way.append(awning + Vector3(5.5, 0, 0))
 	yard.routes["awning"] = way
 	yard.high.append(awning + Vector3(-3, 0, 0))
-	# Lights strung along the rail.
-	var colors: Array = BLOOMS[yard.season]
-	for i in 18:
-		var t := i / 17.0
-		S.ball(yard, Vector3.ONE * 0.5, colors[i % 2] if yard.season != "winter" else [Color(1, 0.2, 0.2), Color(0.3, 1, 0.4), Color(1, 0.8, 0.2)][i % 3], Vector3(lerpf(20.2, 53.4, t), 17.0 - absf(sin(t * PI * 5.0)) * 0.7, FRONT - 0.6), 1.2)
+
+
+# --- lights -----------------------------------------------------------------
+
+func _bulb(at: Vector3) -> void:
+	_bulbs[_hung % 4].append(at)
+	_hung += 1
+
+
+## A wire from one place to another with bulbs on it, sagging by `sag`.
+func _string(from: Vector3, to: Vector3, sag := 0.0, gap := 1.5) -> void:
+	var count := maxi(2, int(from.distance_to(to) / gap))
+	var last := from
+	for i in count + 1:
+		var t := float(i) / count
+		var at := from.lerp(to, t) - Vector3(0, sin(t * PI) * sag, 0)
+		_bulb(at - Vector3(0, 0.3, 0))
+		if i > 0:
+			_wire(last, at)
+		last = at
+
+
+func _wire(from: Vector3, to: Vector3) -> void:
+	var up := to - from
+	var side := up.cross(Vector3.RIGHT if absf(up.normalized().x) < 0.9 else Vector3.UP).normalized()
+	_wires.append(Transform3D(Basis(side, up, side.cross(up).normalized()), (from + to) / 2.0))
+
+
+func _string_lights() -> void:
+	var out := FACE - 4.1
+	# Under the eaves, and down both corners.
+	for i in 6:
+		_string(Vector3(LEFT - 3.0 + i * 12.4, TALL - 0.9, out), Vector3(LEFT - 3.0 + (i + 1) * 12.4, TALL - 0.9, out), 1.5)
+	for x in [LEFT, RIGHT]:
+		_string(Vector3(x, TALL - 3.0, FACE - 0.9), Vector3(x, 4.0, FACE - 0.9), 0.0, 1.9)
+	# Round the little roof windows.
+	for x in [20.0, 56.0]:
+		var peak := Vector3(x, TALL + 14.6, FACE - 2.4)
+		for side in [-1.0, 1.0]:
+			_string(peak, Vector3(x + side * 4.9, TALL + 9.7, FACE - 2.4), 0.0, 1.2)
+	# Swags along the balcony, and down the stairs.
+	for i in 5:
+		_string(Vector3(20.0 + i * 6.7, 17.5, FRONT - 0.6), Vector3(26.7 + i * 6.7, 17.5, FRONT - 0.6), 1.0, 1.1)
+	_string(Vector3(53.7, 19.9, 92.6), Vector3(88, 1.9, 92.6), 0.0, 2.0)
+	# Overhead, from the wall to two poles at the front of the balcony.
+	for x in [WEST + 0.3, EAST - 0.3]:
+		S.dress(S.rod(yard, Vector3(x, 18, FRONT + 0.3), Vector3(x, 28, FRONT + 0.3), 0.3, TRIM), "paint")
+		S.dress(S.ball(yard, Vector3.ONE * 0.9, Color(0.95, 0.75, 0.3), Vector3(x, 28.2, FRONT + 0.3)), "metal")
+		_string(Vector3(x, 27.8, FRONT + 0.3), Vector3(MIDDLE - 6.0, 33.4, FACE - 0.8), 2.2, 1.7)
+	# And from the house over to the tree.
+	_string(Vector3(WEST + 0.3, 27.8, FRONT + 0.3), Vector3(-11.5, 17.0, 84.0), 2.0, 1.7)
+	var bulb := SphereMesh.new()
+	bulb.radius = 0.34
+	bulb.height = 0.85
+	bulb.radial_segments = 10
+	bulb.rings = 6
+	var warm := Color(1.0, 0.78, 0.38)
+	var tints := [warm, BLOOMS[yard.season][0], warm, BLOOMS[yard.season][1]]
+	if yard.season == "winter":
+		tints = [Color(1.0, 0.2, 0.15), Color(0.25, 0.9, 0.3), Color(0.25, 0.55, 1.0), Color(1.0, 0.8, 0.15)]
+	for i in 4:
+		_copies(bulb, _bulbs[i].map(func(at: Vector3) -> Transform3D: return Transform3D(Basis(), at)), S.material(tints[i], 1.3))
+	var wire := CylinderMesh.new()
+	wire.top_radius = 0.07
+	wire.bottom_radius = 0.07
+	wire.height = 1.0
+	wire.radial_segments = 5
+	wire.rings = 0
+	_copies(wire, _wires, S.material(Color(0.1, 0.16, 0.14), 0.0))
+
+
+func _copies(mesh: Mesh, places: Array, paint: Material) -> void:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	multi.instance_count = places.size()
+	for i in places.size():
+		multi.set_instance_transform(i, places[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = multi
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	yard.add_child(node)
+
+
+# --- the tree ---------------------------------------------------------------
+
+## A big old tree beside the house, with boughs to climb. In winter it is a fir
+## dressed for Christmas.
+func _tree(at: Vector3) -> void:
+	var bark := Color(0.4, 0.27, 0.18)
+	S.dress(S.cylinder(yard, 2.5, 19.0, bark, at + Vector3(0, 9.5, 0), 0.0, 1.5), "bark")
+	yard._post(2.0, 19.0, at)
+	for i in 7:
+		var a := i * TAU / 7.0
+		S.dress(S.rod(yard, at + Vector3(cos(a) * 1.6, 1.3, sin(a) * 1.6), at + Vector3(cos(a) * 4.2, -0.15, sin(a) * 4.2), 0.75, bark, 0.2), "bark")
+	# Sawn boughs wind up the trunk, each a jump above the last.
+	var way := []
+	for i in 6:
+		var angle := -2.2 + i * deg_to_rad(62.0)
+		var out := Vector3(cos(angle), 0, sin(angle))
+		var top := at + out * 4.6 + Vector3(0, 2.0 + i * 2.0, 0)
+		if i == 0:
+			way.append(at + out * 9.0)
+		S.dress(S.rod(yard, at + out * 1.4 + Vector3(0, top.y - 1.7, 0), top - Vector3(0, 0.4, 0), 0.5, bark, 0.3), "bark")
+		S.dress(S.cylinder(yard, 2.1, 0.45, yard._snowy(bark.lightened(0.28), 0.6), top - Vector3(0, 0.22, 0)), "wood")
+		heights._round(2.1, 0.45, top)
+		way.append(top)
+	yard.routes["house tree"] = way
+	yard.high.append(way[-1])
+	if yard.season == "winter":
+		_fir(at)
+		return
+	var greens := {"spring": [Color(0.42, 0.7, 0.3), Color(0.52, 0.78, 0.36)], "summer": [Color(0.24, 0.52, 0.2), Color(0.32, 0.6, 0.24)], "autumn": [Color(0.94, 0.48, 0.12), Color(0.98, 0.68, 0.16)]}
+	var leaves: Array = greens[yard.season]
+	var fruit: Color = {"spring": Color(1.0, 0.82, 0.9), "summer": Color(0.9, 0.15, 0.14), "autumn": Color(0.75, 0.16, 0.12)}[yard.season]
+	for i in 5:
+		var a := i * TAU / 5.0 + 0.4
+		S.dress(S.rod(yard, at + Vector3(0, 16.0, 0), at + Vector3(cos(a) * 7.0, 23.0, sin(a) * 7.0), 0.9, bark, 0.35), "bark")
+	for i in 17:
+		var a := i * 2.4
+		var r := sqrt(i) * 2.3
+		var puff := at + Vector3(cos(a) * r, 29.5 - r * 0.55 + (i % 3) * 0.9, sin(a) * r)
+		S.dress(S.ball(yard, Vector3(9.0, 7.0, 9.0), leaves[i % 2], puff), "canopy")
+		for k in 2:
+			var b := a + (k - 0.5) * 1.1
+			S.dress(S.ball(yard, Vector3.ONE * 0.95, fruit, puff + Vector3(cos(b) * 4.0, -1.5 - k * 0.5, sin(b) * 4.0)), "paint")
+	# Lights round the bottom of the leaves and up the trunk.
+	for i in 40:
+		var a := i * TAU / 40.0
+		_bulb(at + Vector3(cos(a) * 11.2, 21.6 + sin(a * 5.0) * 0.9, sin(a) * 11.2))
+	_wind(at, 2.0, 18.0, 2.55, 1.75, 4.0, 60)
+	# A tire swing.
+	var hang := at + Vector3(-7.5, 0, -4.5)
+	for side in [-0.5, 0.5]:
+		S.dress(S.rod(yard, hang + Vector3(side, 5.4, 0), hang + Vector3(side * 0.6, 23.0, 0), 0.12, Color(0.8, 0.66, 0.42)), "cloth")
+	for i in 14:
+		var a := i * TAU / 14.0
+		var b := (i + 1) * TAU / 14.0
+		S.dress(S.rod(yard, hang + Vector3(cos(a) * 1.6, 3.9 + sin(a) * 1.6, 0), hang + Vector3(cos(b) * 1.6, 3.9 + sin(b) * 1.6, 0), 0.62, Color(0.14, 0.14, 0.16)), "plastic")
+
+
+## Bulbs in a spiral round something, from `low` to `high`.
+func _wind(at: Vector3, low: float, high: float, wide: float, narrow: float, turns: float, count: int) -> void:
+	for i in count:
+		var t := float(i) / count
+		var a := t * turns * TAU
+		_bulb(at + Vector3(cos(a) * lerpf(wide, narrow, t), lerpf(low, high, t), sin(a) * lerpf(wide, narrow, t)))
+
+
+func _fir(at: Vector3) -> void:
+	var green := Color(0.13, 0.36, 0.22)
+	for i in 5:
+		var wide := 10.5 - i * 1.9
+		var foot := 15.5 + i * 4.6
+		S.dress(S.cylinder(yard, wide, 7.6, green.lightened(i * 0.03), at + Vector3(0, foot + 3.8, 0), 0.0, 0.5), "canopy")
+		for k in 14:
+			var a := k * TAU / 14.0 + i * 0.2
+			# Snow on the tips of the branches.
+			S.dress(S.ball(yard, Vector3(wide * 0.42, 1.1, wide * 0.42), Color(0.95, 0.97, 1.0), at + Vector3(cos(a) * wide * 0.92, foot + 0.35, sin(a) * wide * 0.92)), "sand")
+		_wind(at, foot + 1.0, foot + 5.0, wide * 0.93, wide * 0.5, 1.6, 34 - i * 4)
+		for k in 7:
+			var a := k * TAU / 7.0 + i * 0.5
+			S.dress(S.ball(yard, Vector3.ONE * 1.4, [Color(0.9, 0.15, 0.18), Color(1.0, 0.78, 0.25), Color(0.3, 0.55, 0.95)][(k + i) % 3], at + Vector3(cos(a) * wide * 0.8, foot + 1.9, sin(a) * wide * 0.8)), "metal")
+	var tip := at + Vector3(0, 43.0, 0)
+	for i in 5:
+		var a := PI / 2.0 + i * TAU / 5.0
+		S.rod(yard, tip, tip + Vector3(cos(a) * 2.4, sin(a) * 2.4, 0), 0.85, Color(1.0, 0.85, 0.3), 0.04)
+	_wind(at, 2.0, 15.0, 2.55, 1.85, 3.0, 40)

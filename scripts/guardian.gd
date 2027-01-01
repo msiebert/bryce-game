@@ -14,7 +14,7 @@ var busy := 0.0
 var attack_wait := 2.5
 var attacks := 0
 var root_time := 0.0
-var _helpers := 2  # times it still calls for help
+var _helpers := 3  # times it still calls for help
 var _alone := 0.0
 var _said := 0.0
 var _charge := Vector3.ZERO
@@ -39,9 +39,9 @@ func setup_guardian(p_game: Node, p_zone: Dictionary, spot: Vector3) -> void:
 	var mode: Dictionary = Data.DIFFICULTY[game.difficulty]
 	var extra: float = game.team_size() - 1.0
 	var threat: float = game.threat()
-	max_hp = 1350.0 * (1.0 + 0.9 * extra) * (1.0 + 0.7 * threat) * mode.health
+	max_hp = 3200.0 * game.team_bite() * (1.0 + 1.3 * extra) * (1.0 + 0.25 * threat) * (1.0 + 0.85 * (game.team_growth() - 1.0)) * mode.health
 	hp = max_hp
-	power = 30.0 * (1.0 + 0.5 * threat) * (1.0 + 0.05 * extra) * mode.damage
+	power = 36.0 * (1.0 + 0.3 * threat) * (1.0 + 0.7 * (game.team_toughness() - 1.0)) * (1.0 + 0.15 * extra) * mode.damage
 	pace = mode.pace
 	model = Models.minion(id, info.color.lerp(camp.color, 0.3), info.size)
 	add_child(model)
@@ -134,6 +134,16 @@ func _attack(target: Node3D, close: Array) -> void:
 			_later(1.0, func() -> void:
 				game.sfx.play("slam")
 				_circle_hit(at, 4.5, power, "ground", 12.0))
+			if hp < max_hp * 0.5:
+				# Angry now: straight into another one.
+				_later(1.05, func() -> void:
+					var next := _aim(target, 0.8, 0.6)
+					_warn_circle(next, 4.5, 0.8)
+					_later(0.8, func() -> void:
+						motion.strike(0.3)
+						game.sfx.play("slam", 1.1)
+						_circle_hit(next, 4.5, power, "ground", 12.0)))
+				busy = 2.1 * pace
 		2:  # something falls on everyone, where they stand and where they're heading
 			for p in close:
 				_drop(_aim(p, 1.2, 0.0), 2.6, 1.2, power * 0.8, camp.color, Vector3.ONE * 1.4, "boulder")
@@ -162,6 +172,13 @@ func _attack(target: Node3D, close: Array) -> void:
 			_later(1.1, func() -> void:
 				game.sfx.play("slam", 0.8)
 				_circle_hit(at, 7.0, power * 0.9, "ground", 18.0))
+			if hp < max_hp * 0.5:
+				# The ground heaves again, further out. Stay close or jump.
+				_later(1.2, _warn_circle.bind(at, 11.0, 0.9))
+				_later(2.1, func() -> void:
+					game.sfx.play("slam", 0.65)
+					_circle_hit(at, 11.0, power * 0.7, "ground", 14.0))
+				busy = 2.3 * pace
 	game.sfx.play("swat", 0.7)
 
 
@@ -181,7 +198,7 @@ func take_hit(amount: float, attacker: Node, combo := false) -> void:
 		_said = 1.6
 		Fx.text(get_parent(), position + Vector3(0, 2.5, 0), "GUARDED! %d of %d here" % [here, needed], Color(0.6, 0.8, 1.0), 64)
 	super.take_hit(amount, attacker, combo)
-	if alive() and hp < max_hp * (0.33 if _helpers == 1 else 0.66) and _helpers > 0:
+	if alive() and _helpers > 0 and hp < max_hp * 0.25 * _helpers:
 		_helpers -= 1
 		call_help(2 + game.players.size())
 

@@ -23,7 +23,7 @@ const Events = preload("res://scripts/events.gd")
 
 const WAVE_EVERY := 55.0
 const AMBIENT := 55  # and 7 more for each player
-const EVENT_EVERY := 55.0
+const EVENT_EVERY := 100.0
 
 var state := "title"
 var pads: Array = []
@@ -190,6 +190,30 @@ func team_size() -> float:
 	return all
 
 
+## How much stronger the team is than a fresh one. Bosses and guardians grow with it.
+func team_growth() -> float:
+	var all := 0.0
+	for p in players:
+		all += p.growth()
+	return all / maxi(1, players.size())
+
+
+## Below 1 for a team with nobody who hits hard, such as a healer alone.
+func team_bite() -> float:
+	var best := 0.0
+	for p in players:
+		best = maxf(best, 0.05 + p.info.damage * 0.15)
+	return clampf(best / 1.1, 0.45, 1.0)
+
+
+## The same for how much punishment it can take.
+func team_toughness() -> float:
+	var all := 0.0
+	for p in players:
+		all += p._full_health() / p.base_max_hp
+	return all / maxi(1, players.size())
+
+
 func start_match(picks: Array, tutorial := false) -> void:
 	_clear_screens()
 	boss_id = _pick_boss()  # first, as it decides the season
@@ -232,7 +256,7 @@ func start_match(picks: Array, tutorial := false) -> void:
 			_spawn_ambient()
 		for i in 10:
 			_bury(_open_spot(ZONES[2], 1.5))
-		event_timer = minf(45.0, prep_seconds * 0.4)  # short matches get one too
+		event_timer = minf(70.0, prep_seconds * 0.4)  # short matches get one too
 		banner(Data.BOSSES[boss_id].forecast, 7.0)
 	sfx.play("start")
 
@@ -470,7 +494,7 @@ func _run_prep(delta: float) -> void:
 			_stock(zone, 4, 1)
 	heights_timer -= delta
 	if heights_timer <= 0.0:
-		heights_timer = 45.0
+		heights_timer = 80.0
 		_stock_heights()
 	parts_timer -= delta
 	if parts_timer <= 0.0:
@@ -598,8 +622,7 @@ func _stock_heights() -> void:
 		var taken := loot.any(func(item: Dictionary) -> bool: return item.node.position.distance_to(spot) < 4.0)
 		if not taken and not nearest_player(spot, 12.0):
 			_drop_loot(spot, "", "charm" if randf() < 0.45 else "power")
-			for i in 2:
-				_drop_loot(spot + Vector3(-1.3 + i * 2.6, 0, 0.6))
+			_drop_loot(spot + Vector3(1.5, 0, 0.6))
 	# The balcony has pots to break, and wasps that think it's theirs.
 	for spot in yard.ledge_pots:
 		if not enemies.any(func(e) -> bool: return e.info.get("static", false) and e.position.distance_to(spot) < 2.0):
@@ -726,6 +749,8 @@ func enemy_died(e, attacker) -> void:
 		_drop_loot(e.position, "", "power" if randf() < 0.22 and events.kind != "jackpot" else "stat")
 		if events.kind == "jackpot":
 			_drop_loot(e.position + Vector3(1.2, 0, 0.5))
+	elif e.has_meta("crumb"):
+		_drop_loot(e.position, "", "power" if randf() < 0.3 else "stat")
 	elif events.kind == "fog":
 		_drop_loot(e.position, "", "power" if randf() < 0.15 else "stat")
 	elif randf() < (0.3 if e.info.xp > 10 else 0.12):
