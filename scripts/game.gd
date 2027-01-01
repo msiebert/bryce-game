@@ -6,6 +6,7 @@ const Pad = preload("res://scripts/pad.gd")
 const Fx = preload("res://scripts/fx.gd")
 const S = preload("res://scripts/shapes.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Music = preload("res://scripts/music.gd")
 const Menus = preload("res://scripts/menus.gd")
 const Icons = preload("res://scripts/icons.gd")
 const Hud = preload("res://scripts/hud.gd")
@@ -16,10 +17,12 @@ const Boss = preload("res://scripts/boss.gd")
 const Atmosphere = preload("res://scripts/atmosphere.gd")
 const Gear = preload("res://scripts/gear.gd")
 const Backyard = preload("res://scripts/backyard.gd")
+const Camps = preload("res://scripts/camps.gd")
+const Events = preload("res://scripts/events.gd")
 
 const WAVE_EVERY := 55.0
 const AMBIENT := 55  # and 7 more for each player
-const EVENT_EVERY := 80.0
+const EVENT_EVERY := 55.0
 
 var state := "title"
 var pads: Array = []
@@ -30,6 +33,7 @@ var boss_id := ""
 var next_boss := ""  # set by the tests, or --boss=, to choose one
 var last_boss := ""
 var sfx: Node
+var music: Music
 var menus: CanvasLayer
 var world: Node3D
 var screens: CanvasLayer
@@ -44,7 +48,10 @@ var wave_timer := 20.0
 var wave_left := 0
 var ambient_timer := 0.0
 var pod_timer := 0.0
-var event_timer := 70.0
+var event_timer := 45.0
+var events: Events
+var camps: Camps
+var boons: Array = []  # keys of Data.BOONS the team has won from camps
 var heights_timer := 45.0
 var parts_timer := 20.0
 var banner_text := ""
@@ -66,6 +73,9 @@ func _ready() -> void:
 	preload("res://scripts/models.gd").warm_up(Data)
 	sfx = Sfx.new()
 	add_child(sfx)
+	music = Music.new()
+	music.game = self
+	add_child(music)
 	overview = Camera3D.new()
 	overview.fov = 60.0
 	add_child(overview)
@@ -95,6 +105,10 @@ func _new_world() -> void:
 	yard.season = Data.BOSSES[boss_id].season if boss_id != "" else Data.BOSSES[Data.BOSS_ORDER.pick_random()].season
 	world.add_child(yard)
 	Fx.yard = yard
+	music.play(yard.season)
+	events = Events.new(self)
+	camps = Camps.new(self)
+	boons = []
 	players = []
 	enemies = []
 	loot = []
@@ -184,7 +198,7 @@ func start_match(picks: Array, tutorial := false) -> void:
 			_spawn_ambient()
 		for i in 10:
 			_bury(_open_spot(ZONES[2], 1.5))
-		event_timer = minf(70.0, prep_seconds * 0.4)  # short matches get one too
+		event_timer = minf(45.0, prep_seconds * 0.4)  # short matches get one too
 		banner(Data.BOSSES[boss_id].forecast, 7.0)
 	sfx.play("start")
 
@@ -260,6 +274,8 @@ func _build_split_screen() -> void:
 
 func start_boss() -> void:
 	state = "boss"
+	events.stop()
+	camps.clear()
 	for e in enemies.duplicate():
 		e.queue_free()
 	enemies.clear()
@@ -420,7 +436,9 @@ func _run_prep(delta: float) -> void:
 	event_timer -= delta
 	if event_timer <= 0.0 and time_left > 30.0:
 		event_timer = EVENT_EVERY
-		start_event(["rain", "golden", "feast"].pick_random())
+		start_event(events.pick())
+	events.run(delta)
+	camps.run(delta)
 	_dig()
 	for item in loot.duplicate():
 		item.node.get_child(0).position.y = sin(Time.get_ticks_msec() / 350.0 + item.node.position.x) * 0.15
@@ -461,6 +479,27 @@ func area_at(pos: Vector3) -> Dictionary:
 		if zone.has("small") and absf(pos.x - zone.at.x) < zone.half.x + 2.0 and absf(pos.z - zone.at.z) < zone.half.y + 2.0:
 			return zone
 	return {}
+
+
+## How far through the gathering it is, 0 to 1. Bugs born later are tougher.
+func threat() -> float:
+	return clampf(1.0 - time_left / maxf(1.0, prep_seconds), 0.0, 1.0) if state == "prep" else 0.0
+
+
+## Places the HUD points to: {at, name, color}.
+func goals() -> Array:
+	var list := []
+	if state != "prep":
+		return list
+	if is_instance_valid(camps.guardian):
+		list.append({"at": camps.guardian.home, "name": camps.guardian.info.name.trim_prefix("the "), "color": camps.guardian.camp.color})
+	if not events.goal.is_empty():
+		list.append(events.goal)
+	return list
+
+
+func near_camp(p) -> bool:
+	return is_instance_valid(camps.guardian) and camps.guardian.in_ring(p)
 
 
 func _ambient_wanted() -> int:
@@ -544,24 +583,9 @@ func _dig() -> void:
 				break
 
 
-## Surprise events during gathering, like City Trial's.
+## Surprise events during gathering, like City Trial's. See events.gd.
 func start_event(kind: String) -> void:
-	match kind:
-		"rain":
-			for p in players:
-				for i in 5:
-					_drop_loot(p.position + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)))
-			banner("Event: Nectar rain! Grab the goodies.", 4.0)
-		"golden":
-			var a := randf() * TAU
-			spawn_enemy("golden", Vector3(cos(a) * 26.0, 0, sin(a) * 26.0), -1)
-			banner("Event: A golden beetle is loose! Catch it.", 4.0)
-		"feast":
-			for i in 12:
-				spawn_enemy("aphid", _spot_in(Vector3(0, 0, -24), Vector2(8, 5)))
-				spawn_enemy("pod", _spot_in(Vector3(0, 0, -24), Vector2(10, 6)), -1)
-			banner("Event: Feast by the flower bed!", 4.0)
-	sfx.play("event")
+	events.start(kind)
 
 
 func spawn_enemy(kind: String, spot: Vector3, wave_number := 0):
@@ -581,6 +605,7 @@ func _spawn_wave() -> void:
 	var standing := standing_players()
 	if standing.is_empty():
 		return
+	count = int(count * 1.3)
 	var target = standing.pick_random()
 	var angle := randf() * TAU
 	for i in count:
@@ -618,7 +643,12 @@ func enemy_died(e, attacker) -> void:
 				var a := randf() * TAU
 				spawn_enemy("aphid", Vector3(cos(a) * 10.0, 0, sin(a) * 10.0)))
 		return
-	if e.id == "golden":
+	if e == camps.guardian:
+		for i in 3 + players.size():
+			_drop_loot(e.position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)))
+		_drop_loot(e.position, "", "charm")
+		camps.fell()
+	elif e.id == "golden":
 		for i in 6:
 			_drop_loot(e.position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
 		for p in players:
@@ -634,7 +664,11 @@ func enemy_died(e, attacker) -> void:
 		for i in 2:
 			_drop_loot(e.position + Vector3(-2.0 + i * 4.0, 0, 1.0), e.info.stat)
 	elif e.info.has("shape") or e.id == "pod":
-		_drop_loot(e.position, "", "power" if randf() < 0.22 else "stat")
+		_drop_loot(e.position, "", "power" if randf() < 0.22 and events.kind != "jackpot" else "stat")
+		if events.kind == "jackpot":
+			_drop_loot(e.position + Vector3(1.2, 0, 0.5))
+	elif events.kind == "fog":
+		_drop_loot(e.position, "", "power" if randf() < 0.15 else "stat")
 	elif randf() < (0.3 if e.info.xp > 10 else 0.12):
 		_drop_loot(e.position)
 	if e.wave == wave and e.wave > 0:
@@ -659,7 +693,7 @@ func _drop_loot(at: Vector3, kind := "", type := "stat") -> void:
 		else:
 			kind = wanted.pick_random()
 	if kind == "":
-		kind = book.keys().pick_random()
+		kind = events.stat if type == "stat" and events.kind == "jackpot" else book.keys().pick_random()
 	var node := Node3D.new()
 	at = yard.push_out(Vector3(clampf(at.x, -96, 96), at.y, clampf(at.z, -96, 96)), 0.8, false)
 	node.position = Vector3(at.x, yard.ground(at) + 1.1, at.z)

@@ -45,6 +45,7 @@ func _draw() -> void:
 	_draw_charms()
 	_draw_weapon()
 	_draw_area()
+	_draw_goals()
 
 
 # --- left: who you are and how you're doing ---
@@ -152,7 +153,7 @@ func _draw_abilities() -> void:
 		var wait: float = player.cooldowns[i]
 		if wait > 0.0:
 			_slab(at, box, DARK)
-			var whole: float = ability.cd * maxf(0.5, 1.0 - player.haste_bonus - 0.03 * (player.level - 1))
+			var whole: float = ability.cd * player.cooldown_scale()
 			_slab(at, box, Color(1.0, 0.62, 0.15, 0.3), 0.0, clampf(1.0 - wait / whole, 0.0, 1.0))
 			_edge(at, box, Color(1, 1, 1, 0.2), 1.5)
 			_icon(ability.kind, middle, 36, Color(1, 1, 1, 0.16))
@@ -236,6 +237,26 @@ func _draw_weapon() -> void:
 		row += 1
 
 
+## Arrows to the camp, and to wherever an event wants everyone, in the top corner.
+func _draw_goals() -> void:
+	var y := 14.0
+	for goal in game.goals():
+		var off := Vector2(goal.at.x - player.position.x, goal.at.z - player.position.z)
+		if off.length() < 10.0:
+			continue
+		var wide := maxf(150.0, _wide(goal.name, 17) + 92.0)
+		var at := Vector2(size.x - 22 - wide, y)
+		_slab(at, Vector2(wide, 30), DARK)
+		_slab(at, Vector2(5, 30), goal.color)
+		var middle := at + Vector2(27, 15)
+		var way := off.rotated(player.yaw).normalized()
+		var side := way.orthogonal()
+		draw_colored_polygon(PackedVector2Array([middle + way * 11.0, middle - way * 8.0 + side * 8.0, middle - way * 4.0, middle - way * 8.0 - side * 8.0]), goal.color.lightened(0.2))
+		_write(goal.name, at + Vector2(46, 21), 17, Color.WHITE)
+		_write(str(int(off.length())), at + Vector2(wide - 8, 21), 17, UI.SOFT, HORIZONTAL_ALIGNMENT_RIGHT, 50)
+		y += 36.0
+
+
 ## Names a part of the yard as the bug walks into it.
 func _draw_area() -> void:
 	var age: float = player.area_age
@@ -243,6 +264,11 @@ func _draw_area() -> void:
 		return
 	var seen := clampf(age / 0.25, 0.0, 1.0) * clampf((2.6 - age) / 0.6, 0.0, 1.0)
 	var at := Vector2(size.x / 2.0 - (1.0 - clampf(age / 0.25, 0.0, 1.0)) * 40.0, 116)
+	# Below whatever the board is showing in the middle.
+	if player.game.events.kind != "":
+		at.y += 20.0
+	if is_instance_valid(player.game.camps.guardian) and player.game.camps.guardian.here > 0:
+		at.y += 42.0
 	var wide := _wide(player.area.to_upper(), 26) + 36.0
 	_slab(at - Vector2(wide / 2.0 + 6, 24), Vector2(wide, 34), Color(DARK, DARK.a * seen))
 	_write(player.area.to_upper(), at, 26, Color(1, 1, 1, seen), HORIZONTAL_ALIGNMENT_CENTER, wide)

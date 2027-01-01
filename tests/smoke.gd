@@ -44,9 +44,12 @@ func _run() -> void:
 	if part in ["all", "rules"]:
 		await _moves()
 		await _seasons()
+		await _camps()
+		await _events()
 		game.to_title()
 		await frames(2)
 		_sounds()
+		await _music()
 		await _menus()
 		await _rules()
 	check(game.sfx.missing.is_empty(), "sounds that do not exist: %s" % [game.sfx.missing.keys()])
@@ -61,6 +64,7 @@ func _moves() -> void:
 	game.next_boss = "dog"  # summer, with the pond unfrozen
 	game.start_match([{"bug": "mantis", "shared": 0}, {"bug": "stag", "shared": 0}])
 	game.event_timer = 999.0
+	game.camps.wait = 99999.0
 	game.wave_timer = 999.0
 	for e in game.enemies.duplicate():
 		e.queue_free()
@@ -227,12 +231,178 @@ func _seasons() -> void:
 		game.start_match([{"bug": "rhino", "shared": 0}])
 		check(game.boss_id == boss and game.yard.season == wanted[boss], "%s comes in %s" % [boss, wanted[boss]])
 		game.time_left = 9999.0
+		game.event_timer = 9999.0
+		game.camps.wait = 99999.0
 		await frames(5)
 		for e in game.enemies.duplicate():
 			e.queue_free()
 		game.enemies.clear()
 		game.ambient_timer = 9999.0
 		await _heights(game.players[0])
+	game.next_boss = ""
+
+
+## Every season has both layers of its music, in step, going round for ever.
+func _music() -> void:
+	for boss in Data.BOSSES:
+		var season: String = Data.BOSSES[boss].season
+		var calm: AudioStreamWAV = load("res://music/%s_calm.res" % season)
+		var battle: AudioStreamWAV = load("res://music/%s_battle.res" % season)
+		for layer in [calm, battle]:
+			check(layer.loop_mode == AudioStreamWAV.LOOP_FORWARD and layer.loop_begin > 0, season + " music loops")
+			# A loop that ends on the very last sample clicks.
+			check(float(layer.loop_end) / layer.mix_rate < layer.get_length() - 0.05, season + " music goes on a little past the loop")
+		check(calm.loop_begin == battle.loop_begin and calm.loop_end == battle.loop_end, season + " layers stay in step")
+	game.next_boss = "winter"
+	game.start_match([{"bug": "mantis", "shared": 0}])
+	await create_timer(1.5).timeout
+	check(game.music.season == "winter" and game.music.battle == 0.0, "winter's calm music plays")
+	game.start_boss()
+	await create_timer(1.5).timeout
+	check(game.music.battle > 0.5, "the battle layer comes in for the boss")
+	game.next_boss = ""
+	game.to_title()
+	await frames(2)
+
+
+## A guardian needs the whole team, and its bonus lasts into the boss fight.
+func _camps() -> void:
+	game.next_boss = "dog"
+	for zone in Data.CAMPS:
+		game.start_match([{"bug": "mantis", "shared": 0}, {"bug": "rhino", "shared": 0}])
+		game.event_timer = 999.0
+		game.wave_timer = 999.0
+		game.ambient_timer = 999.0
+		for e in game.enemies.duplicate():
+			e.queue_free()
+		game.enemies.clear()
+		game.camps.pitch(zone)
+		var beast = game.camps.guardian
+		var one = game.players[0]
+		var two = game.players[1]
+		check(beast.camp == Data.CAMPS[zone], "a camp opens at " + zone)
+		check(game.yard.ground(beast.home) < 0.1, "the camp at %s is on the ground" % zone)
+		for e in game.enemies.duplicate():
+			if e != beast:
+				e.queue_free()
+		game.enemies = [beast]
+		two.position = beast.home + Vector3(60, 0, 0) * (-1.0 if beast.home.x > 0.0 else 1.0)
+		one.position = game.yard.push_out(beast.home + Vector3(0, 0, 6), 1.0, false)
+		await frames(3)
+		var was: float = beast.hp
+		beast.take_hit(100.0, one)
+		var alone: float = was - beast.hp
+		two.position = game.yard.push_out(beast.home + Vector3(3, 0, 6), 1.0, false)
+		await frames(2)
+		was = beast.hp
+		beast.take_hit(100.0, one)
+		check(was - beast.hp > alone * 3.0, "%s: hits land properly once everyone is there (%.0f, then %.0f)" % [zone, alone, was - beast.hp])
+		var hurt := 0.0
+		for i in 600:
+			var before: float = one.hp + two.hp
+			await physics_frame
+			hurt += maxf(0.0, before - one.hp - two.hp)
+			one.hp = one.max_hp
+			two.hp = two.max_hp
+		check(beast.attacks >= 4 and hurt > 20.0, "%s: the guardian fights back (%d attacks, %.0f hurt)" % [zone, beast.attacks, hurt])
+		check(Vector2(beast.position.x - beast.home.x, beast.position.z - beast.home.z).length() < beast.RING, "the guardian stays in its ring")
+		var boon: String = beast.camp.boon
+		var old := [one.power_scale(), one.max_hp, one.move_speed(), one.cooldown_scale()]
+		beast.take_hit(1000000.0, one)
+		await frames(3)
+		check(game.boons == [boon] and game.camps.guardian == null, "%s gives %s" % [zone, boon])
+		var now := [one.power_scale(), one.max_hp, one.move_speed(), one.cooldown_scale()]
+		match boon:
+			"might":
+				check(now[0] > old[0], "might makes hits harder")
+			"hearty":
+				check(now[1] > old[1], "hearty gives health")
+			"swift":
+				check(now[2] > old[2], "swift makes bugs faster")
+			"focus":
+				check(now[3] < old[3], "focus shortens cooldowns")
+		game.start_boss()
+		check(game.boons == [boon], "the bonus is kept for the boss")
+	# Each camp is a new one, until the team has them all.
+	game.start_match([{"bug": "mantis", "shared": 0}])
+	game.camps.wait = 0.0
+	await frames(3)
+	check(is_instance_valid(game.camps.guardian), "a camp turns up by itself")
+	for i in Data.CAMPS.size():
+		if not is_instance_valid(game.camps.guardian):
+			game.camps.pitch()
+		game.camps.guardian.take_hit(10000000.0, game.players[0])
+	check(game.boons.size() == Data.BOONS.size(), "every camp gives a different bonus")
+	# The Firefly's mark.
+	game.start_match([{"bug": "firefly", "shared": 0}, {"bug": "mantis", "shared": 0}])
+	for e in game.enemies.duplicate():
+		e.queue_free()
+	game.enemies.clear()
+	var fly = game.players[0]
+	var target = game.spawn_enemy("grub", fly.position + Vector3(0, 0, -5))
+	target.max_hp = 9999.0
+	target.hp = 9999.0
+	target.stun(99.0)
+	fly.facing = 0.0
+	await frames(2)
+	target.take_hit(100.0, game.players[1])
+	check(is_equal_approx(target.hp, 9899.0), "a plain hit")
+	check(fly.try_ability(0), "Glow Mark finds the enemy")
+	await frames(2)
+	target.take_hit(100.0, game.players[1])
+	check(is_equal_approx(target.hp, 9749.0), "a marked enemy takes 50% more from a friend")
+	game.next_boss = ""
+
+
+func _events() -> void:
+	game.next_boss = "dog"
+	var seen := {}
+	for i in Data.EVENTS.size():
+		seen[game.events.pick()] = true
+	check(seen.size() == Data.EVENTS.size(), "no event comes back before all the others have been")
+	for kind in Data.EVENTS:
+		game.start_match([{"bug": "mantis", "shared": 0}, {"bug": "rhino", "shared": 0}])
+		game.event_timer = 999.0
+		game.camps.wait = 999.0
+		var p = game.players[0]
+		var old := [p.power_scale(), game.loot.size(), game.buried.size(), p.xp]
+		game.start_event(kind)
+		check(game.events.kind == (kind if Data.EVENTS[kind].seconds > 0.0 else ""), kind + " starts")
+		match kind:
+			"giant":
+				check(p.power_scale() > old[0] * 1.4, "giants hit harder")
+			"treasure":
+				check(game.buried.size() > old[2] + 8, "treasure is buried")
+			"lesson":
+				p.gain_xp(10)
+				check(p.xp == old[3] + 20, "experience counts double")
+			"springy":
+				await frames(3)
+				await _tap(0, "jump")
+				var top := 0.0
+				for i in 60:
+					await physics_frame
+					top = maxf(top, p.position.y)
+				check(top > 5.5, "a springy lawn throws bugs up (%.1f)" % top)
+			"race":
+				p.position = game.events.goal.at
+				await frames(3)
+				check(game.events.arrived == [p] and p.charms.size() + game.loot.size() > old[1], "the first one there wins")
+			"jackpot":
+				for e in game.enemies.duplicate():
+					if e.id == "pod":
+						e.take_hit(9999.0, p)
+						break
+				check(game.loot.slice(old[1]).all(func(item: Dictionary) -> bool: return item.kind == game.events.stat), "a jackpot drops one stat")
+		game.events.left = minf(game.events.left, 8.0)
+		for i in 600:
+			p.hp = p.max_hp
+			game.players[1].hp = game.players[1].max_hp
+			await physics_frame
+		check(game.events.kind == "", kind + " ends")
+		check(p.motion.size == Vector3.ONE, kind + " leaves bugs their own size")
+		if kind == "fruit":
+			check(game.loot.size() > old[1] or p.score.loot > 0, "falling fruit leaves loot")
 	game.next_boss = ""
 
 
@@ -406,12 +576,18 @@ func _locals(p) -> void:
 	for ant in ants:
 		check(ant.position.z > 1.0, "ants come to help each other")
 		ant.queue_free()
+	game.ambient_timer = 999.0  # no strangers, nor any left over from earlier
+	game.wave_timer = 999.0
+	for other in game.world.get_children():
+		if "roused" in other:
+			other.queue_free()
 	game.enemies.clear()
+	await frames(2)
 	# A bumblebee minds its own business until it is hit.
 	var bee = game.spawn_enemy("bumble", p.position + Vector3(0, 0, -5))
 	p.hp = p.max_hp
 	await frames(90)
-	check(p.hp == p.max_hp and bee.roused <= 0.0, "a bumblebee leaves bugs alone")
+	check(p.hp == p.max_hp and bee.roused <= 0.0, "a bumblebee leaves bugs alone (health %.1f of %.1f, roused %.1f)" % [p.hp, p.max_hp, bee.roused])
 	bee.take_hit(1.0, p)
 	check(bee.roused > 0.0, "a hit bumblebee fights back")
 	bee.queue_free()

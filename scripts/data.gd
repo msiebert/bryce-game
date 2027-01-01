@@ -87,7 +87,7 @@ const BUGS := {
 	"firefly": {"name": "Firefly", "role": "support", "health": 3.0, "speed": 6.0, "damage": 5.0, "help": 8.0,
 		"basic": "Light bolt", "reach": 12.0, "ranged": true, "flying": true, "line_when": "first", "lines": ["Found you!", "Lighting you up!", "Nowhere to hide!"],
 		"abilities": [
-			{"name": "Glow Mark", "kind": "mark", "cd": 8.0, "reach": 20.0, "dur": 7.0, "desc": "Marked enemy takes extra damage."},
+			{"name": "Glow Mark", "kind": "mark", "cd": 8.0, "reach": 20.0, "dur": 7.0, "desc": "For 7 seconds the whole team does 50% more damage to it."},
 			{"name": "Lantern Trail", "kind": "trail", "cd": 9.0, "dash": 12.0, "desc": "Dash, leaving a speed path."},
 			{"name": "Flash Nova", "kind": "nova", "cd": 40.0, "radius": 10.0, "dmg": 40.0, "stun": 2.5, "dur": 6.0, "desc": "Stun enemies and boost the team."},
 		]},
@@ -114,12 +114,13 @@ const SHARED := [
 	{"name": "Quick Legs", "kind": "legs", "cd": 14.0, "dur": 4.0, "desc": "Run much faster for a moment."},
 ]
 
-# health and damage scale every enemy; wait stretches the time between boss attacks.
+# health and damage scale every enemy; wait stretches the time between boss attacks,
+# and pace the time between the warning for a big attack and the hit.
 const DIFFICULTY_ORDER := ["easy", "medium", "hard"]
 const DIFFICULTY := {
-	"easy": {"name": "Easy", "health": 0.7, "damage": 0.65, "wait": 1.25},
-	"medium": {"name": "Medium", "health": 1.0, "damage": 1.0, "wait": 1.0},
-	"hard": {"name": "Hard", "health": 1.35, "damage": 1.35, "wait": 0.82},
+	"easy": {"name": "Easy", "health": 0.7, "damage": 0.65, "wait": 1.25, "pace": 1.0},
+	"medium": {"name": "Medium", "health": 1.0, "damage": 1.0, "wait": 1.0, "pace": 0.8},
+	"hard": {"name": "Hard", "health": 1.35, "damage": 1.35, "wait": 0.82, "pace": 0.68},
 }
 
 # boss ratings out of 10
@@ -193,6 +194,45 @@ const PROPS := {
 	"jar": {"name": "Cookie jar", "shape": "jar", "health": 210.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.4, "color": Color(0.35, 0.62, 0.85), "stat": "dew"},
 	"pot": {"name": "Little pot", "shape": "pot", "health": 28.0, "xp": 4, "speed": 0.0, "damage": 0.0, "static": true, "size": 0.85, "color": Color(0.85, 0.46, 0.28)},
 	"urn": {"name": "Old urn", "shape": "urn", "health": 210.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.4, "color": Color(0.3, 0.52, 0.66), "stat": "wing"},
+}
+
+## The guardian that holds a camp in each area, and the bonus for beating it.
+const CAMPS := {
+	"The Flower Bed": {"bug": "bumble", "name": "the Bumble Queen", "boon": "sap", "color": Color(1.0, 0.72, 0.2)},
+	"The Ant Hill": {"bug": "soldier", "name": "the Ant Queen", "boon": "might", "color": Color(1.0, 0.3, 0.22)},
+	"The Sandbox": {"bug": "antlion", "name": "the Sand King", "boon": "hearty", "color": Color(0.35, 0.88, 0.42)},
+	"The Pond": {"bug": "boatman", "name": "the Pond Captain", "boon": "swift", "color": Color(0.3, 0.75, 1.0)},
+	"The Woodpile": {"bug": "jaws", "name": "the Termite King", "boon": "fury", "color": Color(1.0, 0.45, 0.15)},
+	"The Vegetable Patch": {"bug": "stinkbug", "name": "the Stink Baron", "boon": "spirit", "color": Color(0.8, 0.45, 1.0)},
+	"The Picnic Table": {"bug": "roach", "name": "the Roach Boss", "boon": "focus", "color": Color(1.0, 0.85, 0.25)},
+	"The Potting Corner": {"bug": "jumper", "name": "Old Eight-Eyes", "boon": "shell", "color": Color(0.6, 0.75, 1.0)},
+}
+
+## Camp bonuses. The whole team keeps them for the rest of the match, boss included.
+const BOONS := {
+	"might": {"name": "Queen's Might", "desc": "15% more damage and healing", "icon": "stat_cap", "color": Color(1.0, 0.32, 0.25)},
+	"hearty": {"name": "King's Heart", "desc": "20% more health", "icon": "stat_heart", "color": Color(0.35, 0.88, 0.42)},
+	"swift": {"name": "Captain's Stride", "desc": "10% faster", "icon": "stat_wing", "color": Color(0.3, 0.75, 1.0)},
+	"focus": {"name": "Boss's Hustle", "desc": "12% shorter cooldowns", "icon": "stat_dew", "color": Color(1.0, 0.72, 0.15)},
+	"shell": {"name": "Eight-Eyed Guard", "desc": "15% less damage taken", "icon": "guard", "color": Color(0.5, 0.65, 1.0)},
+	"sap": {"name": "Royal Honey", "desc": "health slowly comes back", "icon": "nectar", "color": Color(1.0, 0.7, 0.2)},
+	"spirit": {"name": "Baron's Spirit", "desc": "ultimates charge 35% faster", "icon": "sugar", "color": Color(1.0, 0.5, 0.8)},
+	"fury": {"name": "King's Fury", "desc": "15% more damage to the boss", "icon": "stance", "color": Color(1.0, 0.45, 0.15)},
+}
+
+## Events while gathering. Those with no seconds are over at once.
+const EVENTS := {
+	"rain": {"name": "Nectar rain", "seconds": 0.0, "text": "Nectar rain! Grab the goodies."},
+	"golden": {"name": "Golden beetle", "seconds": 0.0, "text": "A golden beetle is loose! Catch it."},
+	"feast": {"name": "Feast", "seconds": 0.0, "text": "Feast by the flower bed!"},
+	"fruit": {"name": "Look up!", "seconds": 20.0, "text": "It's raining %s! Dodge, then grab what's inside."},
+	"fog": {"name": "Fog", "seconds": 32.0, "text": "Thick fog! The bugs in it all carry loot."},
+	"giant": {"name": "Giant bugs", "seconds": 25.0, "text": "You're GIANT! Hit harder, shrug off more."},
+	"springy": {"name": "Springy lawn", "seconds": 30.0, "text": "Springy lawn! Jump to the high places."},
+	"jackpot": {"name": "Jackpot", "seconds": 30.0, "text": "Jackpot! Everything you break holds %s."},
+	"race": {"name": "Race", "seconds": 40.0, "text": "Race to %s! First one there wins a charm."},
+	"treasure": {"name": "Treasure", "seconds": 40.0, "text": "Treasure is buried in %s! Dig it up."},
+	"lesson": {"name": "Double experience", "seconds": 30.0, "text": "Double experience! Get hunting."},
 }
 
 const POWERUPS := {

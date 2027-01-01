@@ -8,6 +8,9 @@ const Motion = preload("res://scripts/motion.gd")
 const Props = preload("res://scripts/props.gd")
 const Gear = preload("res://scripts/gear.gd")
 const Zone = preload("res://scripts/zone.gd")
+const Icons = preload("res://scripts/icons.gd")
+
+const MARKED := Color(1.0, 0.9, 0.15)
 
 var game: Node
 var id := "aphid"
@@ -23,6 +26,8 @@ var flying := false
 var stun_time := 0.0
 var slow_time := 0.0
 var mark_time := 0.0
+var mark_boost := 1.0  # how much harder hits land while marked
+var fierce := 0.0  # how far into the gathering it was born, 0 to 1
 var flash_time := 0.0
 var knock := Vector3.ZERO
 var bite_timer := 1.0
@@ -49,6 +54,9 @@ func setup(p_game: Node, p_id: String) -> void:
 	max_hp = (20.0 + info.health * 14.0) * Data.DIFFICULTY[game.difficulty].health
 	if info.has("shape"):
 		max_hp = info.health
+	elif not info.get("static", false):
+		fierce = game.threat()
+		max_hp *= 1.0 + 0.8 * fierce
 	hp = max_hp
 	radius = info.size
 	flying = info.get("flying", false)
@@ -125,7 +133,10 @@ func _physics_process(delta: float) -> void:
 			_leap = Vector3.ZERO
 			bite_timer = minf(bite_timer, 0.15)
 		return
+	# Quick enough to be a nuisance: the fast ones catch a bug that just walks off.
 	var speed: float = (1.0 + info.speed * 0.4) * (0.45 if slow_time > 0.0 else 1.0)
+	if target and not info.get("flees", false):
+		speed = (speed * 1.2 + 1.0) * (1.0 + 0.2 * fierce)
 	var direction := Vector3.ZERO
 	if target and info.get("flees", false):
 		direction = Vector3(position.x - target.position.x, 0, position.z - target.position.z).normalized()
@@ -143,9 +154,9 @@ func _physics_process(delta: float) -> void:
 		if offset.length() > radius + 0.9:
 			direction = offset.normalized()
 		elif bite_timer <= 0.0 and absf(target.position.y - position.y) < 2.6:
-			bite_timer = 1.4
+			bite_timer = 1.25
 			motion.strike(0.35)
-			target.take_damage(info.damage * 2.4 * Data.DIFFICULTY[game.difficulty].damage, position, "air" if flying else "ground", self)
+			target.take_damage(info.damage * 3.0 * (1.0 + 0.7 * fierce) * Data.DIFFICULTY[game.difficulty].damage, position, "air" if flying else "ground", self)
 	else:
 		wander_timer -= delta
 		if wander_timer <= 0.0:
@@ -197,7 +208,17 @@ func _timers(delta: float) -> void:
 	if flash_time > 0.0:
 		flash_time -= delta
 	if mark_time > 0.0 and not _mark_ring:
-		_mark_ring = Fx.hoop(self, Vector3.ZERO, radius + 0.5, Color(1.0, 0.95, 0.2, 0.9))
+		# A ring round its feet, and a target over its head that shows through things.
+		_mark_ring = Node3D.new()
+		add_child(_mark_ring)
+		Fx.hoop(_mark_ring, Vector3.ZERO, radius + 0.5, MARKED).position.y = 0.18
+		var sight := Sprite3D.new()
+		sight.texture = Icons.badge("mark", MARKED)
+		sight.pixel_size = (2.6 if is_boss else 1.2) / sight.texture.get_width()
+		sight.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sight.no_depth_test = true
+		sight.position.y = body_height() + (2.2 if is_boss else 1.1)
+		_mark_ring.add_child(sight)
 	elif mark_time <= 0.0 and _mark_ring:
 		_mark_ring.queue_free()
 		_mark_ring = null
@@ -205,7 +226,7 @@ func _timers(delta: float) -> void:
 
 ## Damage multipliers that apply to any target.
 func vulnerability() -> float:
-	return 1.35 if mark_time > 0.0 else 1.0
+	return mark_boost if mark_time > 0.0 else 1.0
 
 
 func take_hit(amount: float, attacker: Node, combo := false) -> void:
@@ -223,7 +244,7 @@ func take_hit(amount: float, attacker: Node, combo := false) -> void:
 	rouse()
 	if not info.has("shape"):  # smashing pots is not a score
 		attacker.dealt_damage(self, dealt, combo)
-	Fx.text(get_parent(), position, str(int(round(dealt))), Color(1.0, 0.85, 0.2) if combo else Color.WHITE, 96 if combo else 56)
+	Fx.text(get_parent(), position, str(int(round(dealt))) + ("!" if mark_time > 0.0 else ""), Color(1.0, 0.85, 0.2) if combo else (MARKED if mark_time > 0.0 else Color.WHITE), 96 if combo else (72 if mark_time > 0.0 else 56))
 	motion.flinch()
 	flash_time = 0.1
 	if hp <= 0.0:
@@ -328,7 +349,9 @@ func slow(seconds: float) -> void:
 	slow_time = maxf(slow_time, seconds)
 
 
-func mark(seconds: float) -> void:
+## Marked enemies take `boost` times the damage from everyone.
+func mark(seconds: float, boost := 1.35) -> void:
+	mark_boost = maxf(boost, mark_boost if mark_time > 0.0 else 1.0)
 	mark_time = maxf(mark_time, seconds)
 
 

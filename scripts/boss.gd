@@ -1,17 +1,15 @@
-extends "res://scripts/enemy.gd"
+extends "res://scripts/striker.gd"
 ## The four bosses. Every attack shows a red warning on the ground first.
 
 const ARENA := 22.0
 
 var attack_timer := 3.0
 var busy_time := 0.0
-var pending: Array = []
 var taunter: Node3D
 var taunt_time := 0.0
 var focus: Node3D
 var focus_time := 0.0
 var speed_rating := 5.0
-var power := 30.0
 var weak_points: Array = []
 var revealed_time := 0.0
 var overheat_time := 0.0
@@ -42,14 +40,16 @@ func setup_boss(p_game: Node, p_id: String, player_count: int) -> void:
 	for p in game.players:
 		levels += p.level - 1
 	var growth: float = levels / maxi(1, game.players.size())
+	# The boss grows far less than the team does, so time spent levelling pays off.
 	# Each extra player makes the boss tougher, harder hitting and busier.
 	var extra := player_count - 1
 	var mode: Dictionary = Data.DIFFICULTY[game.difficulty]
 	haste = (1.0 - 0.08 * extra) * mode.wait
-	max_hp = info.health * 630.0 * (1.0 + 0.9 * extra) * (1.0 + 0.08 * growth) * mode.health
+	max_hp = info.health * 720.0 * (1.0 + 0.9 * extra) * (1.0 + 0.02 * growth) * mode.health
 	hp = max_hp
+	pace = mode.pace
 	speed_rating = info.speed
-	power = info.damage * 4.8 * (1.0 + 0.05 * extra) * (1.0 + 0.04 * growth) * mode.damage
+	power = info.damage * 6.0 * (1.0 + 0.05 * extra) * (1.0 + 0.01 * growth) * mode.damage
 	radius = 4.0 if id == "mower" or id == "dog" else 3.0
 	model = Models.boss(id)
 	if id == "mower":
@@ -87,6 +87,7 @@ func _physics_process(delta: float) -> void:
 		point.label.visible = revealed_time > 0.0 and not point.broken
 	root_time -= delta
 	_animate(delta)
+	_watch(delta)
 	_run_pending(delta)
 	if overheat_time > 0.0:
 		overheat_time -= delta
@@ -132,7 +133,7 @@ func _swipe(delta: float) -> void:
 		if Vector2(p.position.x - center.x, p.position.z - center.z).length() <= reach:
 			swipe_timer = (1.4 if hp < max_hp * 0.4 else 2.0) * haste
 			swipe_age = 0.0
-			Fx.warn_circle(get_parent(), center, reach, 0.6)
+			_warn_circle(center, reach, 0.6)
 			_later(0.6, func() -> void:
 				game.sfx.play("swat")
 				_circle_hit(center, reach, power * 0.5, "any", 10.0))
@@ -187,41 +188,6 @@ func reveal(seconds: float) -> void:
 	revealed_time = maxf(revealed_time, seconds)
 
 
-func _later(seconds: float, action: Callable) -> void:
-	pending.append({"time": seconds, "action": action})
-
-
-func _run_pending(delta: float) -> void:
-	var due := []
-	for item in pending:
-		item.time -= delta
-		if item.time <= 0.0:
-			due.append(item)
-	for item in due:
-		pending.erase(item)
-		item.action.call()
-
-
-func _circle_hit(center: Vector3, r: float, damage: float, kind: String, shove := 0.0) -> void:
-	Fx.ring(get_parent(), center, r, Color(1.0, 0.5, 0.2))
-	for p in game.players:
-		var offset := Vector3(p.position.x - center.x, 0, p.position.z - center.z)
-		if offset.length() <= r + 0.4:
-			if p.take_damage(damage, center, kind, self) and shove > 0.0:
-				p.push(offset.normalized() * shove)
-
-
-func _drop(center: Vector3, r: float, delay: float, damage: float, color: Color, size: Vector3) -> void:
-	Fx.warn_circle(get_parent(), center, r, delay)
-	var falling := Models.S.ball(get_parent(), size, color, center + Vector3(0, 16, 0), 0.4)
-	var tween := falling.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_property(falling, "position:y", 0.5, delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tween.tween_callback(falling.queue_free)
-	_later(delay, func() -> void:
-		game.sfx.play({"winter": "ice_fall", "autumn": "acorn"}.get(id, "clank"))
-		_circle_hit(center, r, damage, "air"))
-
-
 func _cone_hit(dir: Vector3, reach: float, damage: float, shove: float) -> void:
 	for p in game.players:
 		var offset := Vector3(p.position.x - position.x, 0, p.position.z - position.z)
@@ -233,9 +199,11 @@ func _cone_hit(dir: Vector3, reach: float, damage: float, shove: float) -> void:
 func _attack(target: Node3D) -> void:
 	attack_count += 1
 	var enraged := hp < max_hp * 0.4
-	attack_timer = ((1.5 if enraged else 2.2) - (0.5 if id == "mower" else 0.0)) * haste
+	attack_timer = ((1.2 if enraged else 1.8) - (0.4 if id == "mower" else 0.0)) * haste
 	var world := get_parent()
-	var at := Vector3(target.position.x, 0, target.position.z)
+	# Half the time it goes for where its target is heading, not where it stands.
+	var at := _aim(target, 1.1, 0.85 if randf() < 0.55 else 0.0)
+	at = Vector3(Vector2(at.x, at.z).limit_length(24.0).x, 0, Vector2(at.x, at.z).limit_length(24.0).y)
 	var dir := Vector3(at.x - position.x, 0, at.z - position.z).normalized()
 	var pick := attack_count % 3
 	# A stuck boss can't lunge, charge or vanish; it uses an attack from where it is.
@@ -244,21 +212,22 @@ func _attack(target: Node3D) -> void:
 		pick = 0
 	act = pick
 	act_age = 0.0
-	act_wind = {"winter": [1.1, 1.4, 1.3], "autumn": [1.3, 0.9, 0.2], "dog": [1.4, 1.2, 1.1], "mower": [1.3, 1.4, 2.0]}[id][pick]
+	act_wind = {"winter": [1.1, 1.4, 1.3], "autumn": [1.3, 0.9, 0.2 / pace], "dog": [1.4, 1.2, 1.1], "mower": [1.3, 1.4, 2.0]}[id][pick] * pace
 	game.sfx.play(id + "_wind")
 	match id:
 		"winter":
 			if pick == 1:
 				game.banner("Icicle Rain!", 1.2)
 				for p in game.standing_players():
-					_drop(Vector3(p.position.x, 0, p.position.z), 3.0, 1.4, power, Color(0.7, 0.9, 1.0), Vector3(0.8, 3.0, 0.8))
+					for lead in [0.0, 1.0]:
+						_drop(_aim(p, 1.4, lead), 3.0, 1.4, power, Color(0.7, 0.9, 1.0), Vector3(0.8, 3.0, 0.8), "ice_fall")
 				for i in 5:
 					var spot := at + Vector3(randf_range(-10, 10), 0, randf_range(-10, 10))
-					_drop(spot, 2.5, 1.4 + i * 0.15, power, Color(0.7, 0.9, 1.0), Vector3(0.8, 3.0, 0.8))
+					_drop(spot, 2.5, 1.4 + i * 0.15, power, Color(0.7, 0.9, 1.0), Vector3(0.8, 3.0, 0.8), "ice_fall")
 				busy_time = 1.0
 			elif pick == 2:
 				game.banner("Freezing Gust! Block it or move!", 1.4)
-				Fx.warn_line(world, position, position + dir * 22.0, 10.0, 1.3)
+				_warn_line(position, position + dir * 22.0, 10.0, 1.3)
 				busy_time = 1.5
 				_later(1.3, func() -> void:
 					game.sfx.play("blizzard")
@@ -273,7 +242,7 @@ func _attack(target: Node3D) -> void:
 				var from := Vector3(position.x, 0, position.z)
 				for i in 5:
 					var spot := from + dir * (4.0 + i * 4.0)
-					Fx.warn_circle(world, spot, 3.0, 0.9 + i * 0.25)
+					_warn_circle(spot, 3.0, 0.9 + i * 0.25)
 					_later(0.9 + i * 0.25, func() -> void:
 						game.sfx.play("leaves")
 						Fx.burst(world, spot + Vector3(0, 1.5, 0), Color(0.9, 0.45, 0.1), 14, 3.0)
@@ -289,7 +258,7 @@ func _attack(target: Node3D) -> void:
 				for i in 4:
 					_later(0.2 + i * 0.35, func() -> void:
 						Fx.burst(world, spot + Vector3(0, 0.5, 0), Color(0.8, 0.5, 0.15), 8, 2.0))
-				_later(1.0, func() -> void: Fx.warn_circle(world, spot, 4.5, 1.0))
+				_later(1.0, func() -> void: _warn_circle(spot, 4.5, 1.0))
 				_later(2.0, func() -> void:
 					position = Vector3(spot.x, 0, spot.z)
 					vanish_time = 0.0
@@ -300,18 +269,20 @@ func _attack(target: Node3D) -> void:
 			else:
 				game.banner("Acorn Drop!", 1.2)
 				for p in game.standing_players():
-					_drop(Vector3(p.position.x, 0, p.position.z), 2.8, 1.3, power, Color(0.6, 0.4, 0.2), Vector3(1.6, 1.9, 1.6))
+					for lead in [0.0, 1.0]:
+						_drop(_aim(p, 1.3, lead), 2.8, 1.3, power, Color(0.6, 0.4, 0.2), Vector3(1.6, 1.9, 1.6), "acorn")
 				for i in 4:
-					_drop(at + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)), 2.5, 1.6, power, Color(0.6, 0.4, 0.2), Vector3(1.4, 1.7, 1.4))
+					_drop(at + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)), 2.5, 1.6, power, Color(0.6, 0.4, 0.2), Vector3(1.4, 1.7, 1.4), "acorn")
 				busy_time = 0.8
 		"dog":
 			if pick == 1:
 				game.banner("Pounce!", 1.0)
-				Fx.warn_circle(world, at, 6.0, 1.2)
+				_warn_circle(at, 6.0, 1.2)
 				busy_time = 1.7
 				var start := position
 				var landing := at - dir * 1.0
 				var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+				tween.set_speed_scale(1.0 / pace)
 				tween.tween_interval(0.6)
 				tween.tween_method(func(t: float) -> void:
 					position = start.lerp(landing, t) + Vector3(0, sin(t * PI) * 7.0, 0), 0.0, 1.0, 0.6)
@@ -321,7 +292,7 @@ func _attack(target: Node3D) -> void:
 					_circle_hit(at, 6.0, power * 1.2, "ground", 18.0))
 			elif pick == 2:
 				game.banner("Digging! Dirt incoming!", 1.2)
-				Fx.warn_line(world, position, position + dir * 18.0, 8.0, 1.1)
+				_warn_line(position, position + dir * 18.0, 8.0, 1.1)
 				busy_time = 1.4
 				_later(1.1, func() -> void:
 					game.sfx.play("dirt")
@@ -330,7 +301,7 @@ func _attack(target: Node3D) -> void:
 					_cone_hit(dir, 18.0, power, 14.0))
 			else:
 				game.banner("BIG BARK!", 1.2)
-				Fx.warn_circle(world, position, 11.0, 1.4)
+				_warn_circle(position, 11.0, 1.4)
 				busy_time = 1.6
 				_later(1.4, func() -> void:
 					game.sfx.play("bark")
@@ -343,16 +314,16 @@ func _attack(target: Node3D) -> void:
 				var flat := Vector2(end.x, end.z).limit_length(ARENA)
 				end = Vector3(flat.x, 0, flat.y)
 				var start := Vector3(position.x, 0, position.z)
-				Fx.warn_line(world, start, end, 7.0, 1.4)
+				_warn_line(start, end, 7.0, 1.4)
 				busy_time = 2.5
 				_later(1.4, func() -> void:
 					game.sfx.play("mower_charge")
 					var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-					tween.tween_property(self, "position", end, 0.8)
+					tween.tween_property(self, "position", end, 0.8 * pace)
 					_lane_hit(start, end, 4.0, power * 1.2))
 			elif pick == 2:
 				game.banner("Suction! Run away from the blades!", 1.4)
-				Fx.warn_circle(world, position, 7.0, 2.0)
+				_warn_circle(position, 7.0, 2.0)
 				busy_time = 2.2
 				for i in 16:
 					_later(i * 0.12, func() -> void:
@@ -366,31 +337,36 @@ func _attack(target: Node3D) -> void:
 			else:
 				game.banner("Debris Spray!", 1.2)
 				for p in game.standing_players():
-					_drop(Vector3(p.position.x, 0, p.position.z), 2.8, 1.3, power * 0.8, Color(0.4, 0.4, 0.42), Vector3.ONE * 1.2)
+					for lead in [0.0, 1.0]:
+						_drop(_aim(p, 1.3, lead), 2.8, 1.3, power * 0.8, Color(0.4, 0.4, 0.42), Vector3.ONE * 1.2, "clank")
 				for i in 6:
-					_drop(at + Vector3(randf_range(-10, 10), 0, randf_range(-10, 10)), 2.5, 1.2 + i * 0.12, power * 0.8, Color(0.35, 0.65, 0.2), Vector3.ONE)
+					_drop(at + Vector3(randf_range(-10, 10), 0, randf_range(-10, 10)), 2.5, 1.2 + i * 0.12, power * 0.8, Color(0.35, 0.65, 0.2), Vector3.ONE, "clank")
 				busy_time = 0.8
 			if attack_count % 4 == 0:
 				_later(busy_time + 0.1, _overheat)
+	if hp < max_hp * 0.6 and not (id == "mower" and attack_count % 4 == 0):
+		_later(busy_time + 0.1, _aftershock)
+	busy_time *= pace
+
+
+## Once it's hurt, the ground bursts under everyone right after each attack.
+## Jumping over it works.
+func _aftershock() -> void:
+	for p in game.standing_players():
+		var at := _aim(p, 0.8, 0.5)
+		_warn_circle(at, 3.0, 0.8)
+		_later(0.8, func() -> void:
+			game.sfx.play("slam", 1.2)
+			_circle_hit(at, 3.0, power * 0.6, "ground", 8.0))
 
 
 func _slam(at: Vector3, r: float, delay: float, damage: float, shout: String) -> void:
 	game.banner(shout, 1.0)
-	Fx.warn_circle(get_parent(), at, r, delay)
+	_warn_circle(at, r, delay)
 	busy_time = delay + 0.3
 	_later(delay, func() -> void:
 		game.sfx.play("frost_slam")
 		_circle_hit(at, r, damage, "ground", 12.0))
-
-
-func _lane_hit(from: Vector3, to: Vector3, half_width: float, damage: float) -> void:
-	for p in game.players:
-		var point := Vector2(p.position.x, p.position.z)
-		var nearest := Geometry2D.get_closest_point_to_segment(point, Vector2(from.x, from.z), Vector2(to.x, to.z))
-		if point.distance_to(nearest) <= half_width:
-			if p.take_damage(damage, from, "ground", self):
-				var side := (point - nearest).normalized()
-				p.push(Vector3(side.x, 0, side.y) * 16.0)
 
 
 func _overheat() -> void:
@@ -413,6 +389,8 @@ func vulnerability() -> float:
 	for point in weak_points:
 		if point.broken:
 			total *= 1.15
+	if game.boons.has("fury"):
+		total *= 1.15
 	if overheat_time > 0.0:
 		total *= 1.6
 	if team_bonus_time > 0.0:
@@ -462,8 +440,8 @@ func _team_combo(attacker: Node) -> void:
 			p.score.assists += 1
 
 
-func mark(seconds: float) -> void:
-	super.mark(seconds)
+func mark(seconds: float, boost := 1.35) -> void:
+	super.mark(seconds, boost)
 	if id == "autumn" and vanish_time > 0.0:
 		visible = true
 

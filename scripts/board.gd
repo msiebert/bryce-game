@@ -41,8 +41,45 @@ func _draw() -> void:
 			_slab(Vector2(middle - wide / 2.0 - 5, 6), Vector2(wide, 60 if status != "" else 42), DARK)
 			_write(clock, Vector2(middle, 37), 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, wide)
 			_write(status, Vector2(middle, 58), 17, UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER, wide)
+		_draw_event(middle)
+		_draw_camp(middle)
+	_draw_boons()
 	if _said != "":
 		_draw_announcement(middle)
+
+
+## The event going on and its seconds left, under the clock.
+func _draw_event(middle: float) -> void:
+	if game.events.kind == "":
+		return
+	var words := "%s  %d" % [Data.EVENTS[game.events.kind].name.to_upper(), ceili(game.events.left)]
+	var wide := _wide(words, 20) + 36.0
+	_slab(Vector2(middle - wide / 2.0 - 3, 70), Vector2(wide, 28), Color(0.95, 0.55, 0.1, 0.9))
+	_write(words, Vector2(middle, 91), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, wide)
+
+
+## The guardian's health while anybody is fighting it, and who is missing.
+func _draw_camp(middle: float) -> void:
+	var beast = game.camps.guardian
+	if not is_instance_valid(beast) or not beast.alive() or beast.here == 0:
+		return
+	var top := 104.0 if game.events.kind != "" else 72.0
+	var wide := 380.0
+	var at := Vector2(middle - wide / 2.0 - 8, top)
+	var all_here: bool = beast.here >= beast.needed
+	_slab(at, Vector2(wide + 12, 50), DARK)
+	_write(beast.info.name.trim_prefix("the ").to_upper(), at + Vector2(18, 21), 19, beast.camp.color.lightened(0.3))
+	var words := "TEAM %d/%d" % [beast.here, beast.needed] if all_here else "TEAM %d/%d: GUARDED" % [beast.here, beast.needed]
+	_write(words, at + Vector2(wide, 21), 17, Color(0.5, 1.0, 0.55) if all_here else Color(1.0, 0.6, 0.35), HORIZONTAL_ALIGNMENT_RIGHT, 200)
+	_slab(at + Vector2(10, 29), Vector2(wide - 14, 12), Color(0, 0, 0, 0.6))
+	_slab(at + Vector2(10, 29), Vector2((wide - 14) * clampf(beast.hp / beast.max_hp, 0.0, 1.0), 12), Color(0.95, 0.3, 0.2) if all_here else Color(0.5, 0.6, 0.75))
+
+
+## What the team has won from camps, top left.
+func _draw_boons() -> void:
+	for i in game.boons.size():
+		var info: Dictionary = Data.BOONS[game.boons[i]]
+		draw_texture_rect(Icons.badge(info.icon, info.color), Rect2(Vector2(12 + i * 46, 10), Vector2(42, 42)), false)
 
 
 func _draw_boss(middle: float) -> void:

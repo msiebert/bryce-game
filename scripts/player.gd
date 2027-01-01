@@ -167,11 +167,36 @@ func flying() -> bool:
 
 func power_scale() -> float:
 	var buff := 1.3 if damage_buff_time > 0.0 else 1.0
-	return (0.5 + info.damage * 0.1) * (1.0 + 0.07 * (level - 1) + power_bonus) * buff
+	if game.events.kind == "giant":
+		buff *= 1.5
+	return (0.5 + info.damage * 0.1) * (1.0 + 0.07 * (level - 1) + power_bonus) * buff * _might()
 
 
 func help_scale() -> float:
-	return (0.5 + info.help * 0.08) * (1.0 + 0.07 * (level - 1) + power_bonus)
+	return (0.5 + info.help * 0.08) * (1.0 + 0.07 * (level - 1) + power_bonus) * _might()
+
+
+func _might() -> float:
+	return 1.15 if game.boons.has("might") else 1.0
+
+
+## How much of a move's cooldown is left after every bonus.
+func cooldown_scale() -> float:
+	return maxf(0.5, 1.0 - haste_bonus - 0.03 * (level - 1)) * (0.88 if game.boons.has("focus") else 1.0)
+
+
+func _full_health() -> float:
+	return base_max_hp * (1.0 + 0.07 * (level - 1) + health_bonus + (0.2 if game.boons.has("hearty") else 0.0))
+
+
+## A bonus the team won from a camp. The lasting part is read from game.boons.
+func gain_boon(kind: String) -> void:
+	max_hp = _full_health()
+	heal(max_hp * 0.5, null)
+	picked["boon"] = age
+	Fx.ring(get_parent(), position, 4.0, Data.BOONS[kind].color, 0.7)
+	_card("%s\n%s, for the rest of the match" % [Data.BOONS[kind].name.to_upper(), Data.BOONS[kind].desc], 5.0)
+	pad.rumble(0.6, 0.3)
 
 
 func airborne() -> bool:
@@ -179,7 +204,7 @@ func airborne() -> bool:
 
 
 func move_speed() -> float:
-	var speed: float = (3.8 + info.speed * 0.42) * (1.0 + speed_bonus)
+	var speed: float = (3.8 + info.speed * 0.42) * (1.0 + speed_bonus) * (1.1 if game.boons.has("swift") else 1.0)
 	if speed_time > 0.0:
 		speed *= 1.5
 	if trail_speed_time > 0.0:
@@ -225,6 +250,8 @@ func _physics_process(delta: float) -> void:
 
 func _tick_timers(delta: float) -> void:
 	weapon_wait = maxf(0.0, weapon_wait - delta)
+	if game.boons.has("sap") and not downed:
+		hp = minf(max_hp, hp + max_hp * 0.01 * delta)
 	_note_area(delta)
 	for i in 4:
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
@@ -266,6 +293,8 @@ func _charge_ultimate(delta: float) -> void:
 	for stat in [["damage", ULT_DAMAGE], ["healing", ULT_HEALING], ["blocked", ULT_BLOCKED]]:
 		gained += maxf(0.0, score[stat[0]] - _counted[stat[0]]) / stat[1]
 		_counted[stat[0]] = score[stat[0]]
+	if game.boons.has("spirit"):
+		gained *= 1.35
 	ult_lock -= delta
 	if ult_lock <= 0.0 and not downed and game.state != "results":
 		add_charge(minf(gained, 0.25))
@@ -330,7 +359,7 @@ func try_ability(slot: int) -> bool:
 		fov_kick = 1.0
 		UltFx.play(self, ability)
 	else:
-		cooldowns[slot] = ability.cd * maxf(0.5, 1.0 - haste_bonus - 0.03 * (level - 1))
+		cooldowns[slot] = ability.cd * cooldown_scale()
 	score.casts += 1
 	Gear.on_ability(self, slot)
 	swing_time = 0.3
@@ -425,7 +454,7 @@ func _jump() -> void:
 	jump_wish = 0.0
 	ledge_time = 0.0
 	grounded = false
-	fall = JUMP_SPEED
+	fall = JUMP_SPEED * (1.65 if game.events.kind == "springy" else 1.0)
 	if not climbing.is_empty():
 		# Springs off the wall.
 		climb_wait = 0.35
@@ -671,7 +700,7 @@ func _update_camera(delta: float) -> void:
 	if not camera:
 		return
 	var back := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 1)
-	var distance := CAMERA_DISTANCE * (1.6 if game.boss else 1.0)
+	var distance := CAMERA_DISTANCE * (1.6 if game.boss else (1.35 if game.events.kind == "giant" or game.near_camp(self) else 1.0))
 	var pivot := position + Vector3(0, 2.0, 0)
 	var wanted := pivot + back * distance
 	var query := PhysicsRayQueryParameters3D.create(pivot, wanted, 1)
@@ -726,7 +755,11 @@ func take_damage(amount: float, from: Vector3, kind: String, attacker: Node) -> 
 	elif ball_time > 0.0:
 		reduction = 0.3
 	reduction *= game.veil_factor(position)
-	var from_boss: bool = game.boss != null and attacker == game.boss
+	if game.boons.has("shell"):
+		reduction *= 0.85
+	if game.events.kind == "giant":
+		reduction *= 0.6
+	var from_boss: bool = is_instance_valid(attacker) and attacker.is_boss
 	if role == "tank" and from_boss:
 		reduction *= 0.7  # tanks are armoured against bosses
 	if role == "tank":
@@ -843,11 +876,11 @@ func xp_needed() -> int:
 func gain_xp(amount: int) -> void:
 	if level >= MAX_LEVEL:
 		return
-	xp += amount
+	xp += amount * (2 if game.events.kind == "lesson" else 1)
 	while xp >= xp_needed() and level < MAX_LEVEL:
 		xp -= xp_needed()
 		level += 1
-		max_hp = base_max_hp * (1.0 + 0.07 * (level - 1) + health_bonus)
+		max_hp = _full_health()
 		hp = minf(max_hp, hp + max_hp * 0.35)
 		Fx.ring(get_parent(), position, 3.0, Color(1.0, 0.9, 0.3))
 		game.sfx.play("levelup")

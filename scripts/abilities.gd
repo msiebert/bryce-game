@@ -334,7 +334,8 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			if not target:
 				return false
 			p.face(target.position)
-			target.mark(ability.dur)
+			target.mark(ability.dur, 1.5)
+			Fx.text(world, target.position + Vector3(0, 1.0, 0), "MARKED! +50%", Color(1.0, 0.9, 0.15), 80)
 			Fx.lob(world, chest, target.position + Vector3(0, 1.5, 0), Color(1.0, 0.95, 0.2), 0.5, 0.25, func() -> void: pass, 0.2)
 			sfx.play("glow")
 			p.say(15.0)

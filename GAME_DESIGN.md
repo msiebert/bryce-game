@@ -269,7 +269,7 @@ Suggestion, not yet decided: shift the split gradually as HP drops, instead of s
 A flying support that attacks from the air and helps the team, rather than healing or tanking.
 
 - **Basic attack:** a quick bolt of light from the air.
-- **Glow Mark** (locked): tags an enemy so it takes extra damage from the whole team.
+- **Glow Mark** (locked): tags an enemy so it takes 50% more damage from the whole team. Marked enemies show a yellow target.
 - **Lantern Trail** (locked): dashes through the air, leaving a glowing path that speeds up allies who touch it.
 - **Flash Nova** (ultimate): a burst of light that stuns nearby enemies and briefly makes the team's attacks hit harder.
 - **Flying:** dodges ground attacks but is weak to anti-air attacks.
@@ -378,7 +378,9 @@ Choices made while building, where the notes above left something open. Any of t
 - Health is 60 + 20 x the health rating. Speed is 3.8 + 0.42 x the speed rating.
 - Levels go to 8. Each adds 7% power and health and shortens cooldowns by 3%.
 - Nearby teammates share 70% of experience, so healers keep up.
-- Boss health is rating x 630. Each extra player adds 90% of that health, 5% more damage and 8% shorter waits between attacks. For each level the team gained, on average, boss health also rises 8% and damage 4%.
+- Boss health is rating x 720. Each extra player adds 90% of that health, 5% more damage and 8% shorter waits between attacks. For each level the team gained, on average, boss health also rises 2% and damage 1%, so leveling up pays off.
+- About half of a boss's attacks aim where a bug is heading. Warnings are 20% shorter on Medium and 32% shorter on Hard. Below 60% health each attack is followed by an aftershock to jump over.
+- Minions grow through the gathering phase, up to 80% more health and 70% more damage, and chase fast enough to catch a bug that only walks away.
 - Tanks take 30% less damage from bosses, and a boss hit gives a 0.6 second breather.
 - The tank dodge is a shove that knocks small enemies aside. Horn Charge and Roll Over stop against a boss.
 - Bosses swat anyone who stays close, on top of their special attacks.
@@ -389,7 +391,20 @@ Choices made while building, where the notes above left something open. Any of t
 - A wave arrives every 55 seconds. Clearing it gives everyone a power-up.
 - Power-ups can be saved, up to 3: Nectar (full heal), Bottle Cap (shield), Sugar Rush (cooldowns ready and faster).
 - Each area restocks its breakables through the match. Four stat patches raise power, cooldown speed, health or movement.
-- An event every 80 seconds or so: nectar rain, a golden beetle to catch, or a feast by the flower bed.
+- An event every 55 seconds or so. None repeats until all eleven have been: nectar rain, a golden beetle, a feast, falling fruit, fog, giant bugs, a springy lawn, a jackpot, a race, buried treasure and double experience.
+- **Camps** need the whole team. One guardian at a time digs in, in one of eight areas, and hits on it barely count until every standing player is inside its ring. Beating it gives everyone a bonus for the rest of the match, boss included:
+
+| Camp | Guardian | Bonus |
+|---|---|---|
+| The Ant Hill | Ant Queen | 15% more damage and healing |
+| The Sandbox | Sand King | 20% more health |
+| The Pond | Pond Captain | 10% faster |
+| The Picnic Table | Roach Boss | 12% shorter cooldowns |
+| The Potting Corner | Old Eight-Eyes | 15% less damage taken |
+| The Flower Bed | Bumble Queen | health slowly comes back |
+| The Vegetable Patch | Stink Baron | ultimates charge 35% faster |
+| The Woodpile | Termite King | 15% more damage to the boss |
+
 - **Charms** change how a bug plays. Each bug can hold one of each: Ember Pepper (every 4th basic attack explodes), Frost Flake (moves chill what is near), Echo Shell (every 3rd move is ready again), Magnifying Lens (moves reach 30% further), Amber Drop (moves last 50% longer), Spring Seed (jump again in the air), Thorn Coat (hurts attackers), Mosquito Fang (heals from hits), Lodestone (pulls pickups in), Static Fuzz (dodging shocks what is close). They come from high places, tough breakables and the golden beetle.
 - **Legendary weapons** are built from three parts, like the legendary machines in City Trial. The Sunlance fires a beam through everything; the Thundermaul calls down lightning and stuns. Parts sit on high places or inside tough breakables, marked by a column of light. Each bug builds its own, and only one. A part comes back after about 20 seconds while anyone still needs it.
 - Sandbox mounds hide a stat patch and a power-up.
@@ -410,7 +425,8 @@ Choices made while building, where the notes above left something open. Any of t
 
 **Polish**
 
-- All art and sounds are made in code.
+- All art, sounds and music are made in code.
+- Each season has its own looping track: spring is flute and pizzicato, summer steel pan and guitar, autumn a skeleton dance with a theremin, winter celesta and sleigh bells. Drums and low strings join in at camps and bosses, and the music dips under sound effects.
 - Voice lines are subtitles with a chirp, three per bug. There are no recorded voices.
 - "Moth" became **Moth to a Flame**, given to whoever was downed most.
 
