@@ -157,6 +157,26 @@ const MINIONS := {
 	"crawler": {"name": "Grass-clipping crawler", "health": 4.0, "speed": 4.0, "damage": 3.0, "xp": 14, "color": Color(0.35, 0.75, 0.2), "size": 0.65},
 }
 
+## Things that break open. The ones with a `stat` are tough, and give way faster
+## the more of that stat a bug has collected.
+const PROPS := {
+	"puff": {"name": "Puffball", "shape": "puff", "health": 26.0, "xp": 4, "speed": 0.0, "damage": 0.0, "static": true, "size": 0.8, "color": Color(0.95, 0.9, 0.8)},
+	"bulb": {"name": "Giant bulb", "shape": "bulb", "health": 190.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.3, "color": Color(0.96, 0.42, 0.62), "stat": "heart"},
+	"nest": {"name": "Ant nest", "shape": "nest", "health": 190.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.4, "color": Color(0.66, 0.42, 0.24), "stat": "cap"},
+	"sand": {"name": "Sand bucket tower", "shape": "sand", "health": 26.0, "xp": 4, "speed": 0.0, "damage": 0.0, "static": true, "size": 0.8, "color": Color(0.95, 0.8, 0.5)},
+	"fort": {"name": "Sand fort", "shape": "fort", "health": 190.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.4, "color": Color(0.9, 0.74, 0.44), "stat": "dew"},
+	"snail": {"name": "Snail shell", "shape": "snail", "health": 30.0, "xp": 4, "speed": 0.0, "damage": 0.0, "static": true, "size": 0.8, "color": Color(0.85, 0.5, 0.35)},
+	"clam": {"name": "Pearl clam", "shape": "clam", "health": 190.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.3, "color": Color(0.55, 0.5, 0.85), "stat": "wing"},
+	"shroom": {"name": "Spotted mushroom", "shape": "shroom", "health": 26.0, "xp": 4, "speed": 0.0, "damage": 0.0, "static": true, "size": 0.8, "color": Color(0.5, 0.36, 0.75)},
+	"log": {"name": "Hollow log", "shape": "log", "health": 210.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.3, "color": Color(0.45, 0.3, 0.19), "stat": "cap"},
+	"tomato": {"name": "Ripe tomato", "shape": "tomato", "health": 26.0, "xp": 4, "speed": 0.0, "damage": 0.0, "static": true, "size": 0.85, "color": Color(0.92, 0.2, 0.13)},
+	"pumpkin": {"name": "Pumpkin", "shape": "pumpkin", "health": 210.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.5, "color": Color(0.98, 0.52, 0.1), "stat": "heart"},
+	"cube": {"name": "Sugar cubes", "shape": "cube", "health": 26.0, "xp": 4, "speed": 0.0, "damage": 0.0, "static": true, "size": 0.8, "color": Color(0.97, 0.97, 1.0)},
+	"jar": {"name": "Cookie jar", "shape": "jar", "health": 210.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.4, "color": Color(0.35, 0.62, 0.85), "stat": "dew"},
+	"pot": {"name": "Little pot", "shape": "pot", "health": 28.0, "xp": 4, "speed": 0.0, "damage": 0.0, "static": true, "size": 0.85, "color": Color(0.85, 0.46, 0.28)},
+	"urn": {"name": "Old urn", "shape": "urn", "health": 210.0, "xp": 18, "speed": 0.0, "damage": 0.0, "static": true, "size": 1.4, "color": Color(0.3, 0.52, 0.66), "stat": "wing"},
+}
+
 const POWERUPS := {
 	"nectar": {"name": "Nectar", "desc": "Full heal", "color": Color(1.0, 0.7, 0.2)},
 	"cap": {"name": "Bottle Cap", "desc": "Shield for 6 seconds", "color": Color(0.75, 0.8, 0.9)},

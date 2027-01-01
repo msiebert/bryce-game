@@ -35,6 +35,9 @@ const BOOK := {
 	"start": [1, 1.1, SOFT, "grass parting and four rising notes"],
 	# moving about
 	"jump": [3, 0.24, SOFT - 1.0, "legs push off grass, quick wing flick"],
+	"boing": [3, 0.5, MID, "springy mushroom flings a bug up"],
+	"splash": [2, 0.7, MID, "bug belly-flops into the pond"],
+	"smash": [4, 0.42, MID, "a pot or pod bursts open and bits scatter"],
 	"land": [3, 0.2, SOFT - 2.0, "light body drops into grass"],
 	"dodge": [3, 0.28, SOFT, "fast tumble through grass"],
 	"dodge_heavy": [2, 0.42, MID, "armoured shell rolling past"],
@@ -139,6 +142,21 @@ static func make(name: String, take: int) -> Synth:
 			s.thump(0.0, 190, 110, 0.06, 0.4)
 			s.rasp(0.02, 0.2, s.vary(120), 210, WINGS, 0.55, 0.3, 0.2, 1.5)
 			s.air(0.03, 0.18, 900, 2600, 1.2, 0.5, 0.4)
+		"boing":
+			s.thump(0.0, 150, 260, 0.2, 1.1)
+			s.rasp(0.0, 0.42, s.vary(130), 250, [[300.0, 3.0, 1.0], [620.0, 3.0, 0.7], [1300.0, 3.0, 0.3]], 0.8, 0.02, 0.2, 1.2)
+			s.air(0.02, 0.25, 500, 1900, 1.2, 0.45, 0.3)
+		"splash":
+			s.thump(0.0, 160, 70, 0.14, 0.9)
+			s.air(0.0, 0.3, 1400, 500, 0.7, 1.0, 0.03, 1.4)
+			s.air(0.05, 0.4, 3600, 1800, 0.7, 0.5, 0.1, 1.3)
+			s.drops(0.08, 0.5, 18, 400, 1300, 0.6, 1.3)
+		"smash":
+			s.thump(0.0, 190, 80, 0.12, 0.9)
+			s.struck(0.0, Synth.STONE, 0.8, s.vary(1.1, 0.2))
+			s.bits(0.0, 0.1, 14, Synth.SHELL, 0.7, 1.7, 0.45)
+			s.air(0.0, 0.1, 3000, 800, 0.7, 0.7, 0.02, 1.8)
+			s.bits(0.1, 0.28, 10, Synth.STONE, 1.1, 2.0, 0.12)
 		"land":
 			s.thump(0.0, 150, 75, 0.12, 0.8)
 			s.air(0.0, 0.14, 2200, 900, 0.7, 0.5, 0.05)

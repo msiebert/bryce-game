@@ -26,17 +26,26 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 2. **Gathering phase (5 to 7 minutes).** Players explore a small to medium map, defeat minions to level up, and collect loot and resources to improve their character.
 3. **Boss fight.** All players are brought into the same fight and try to beat the boss together.
 
-## Map (draft)
+## Map
 
-A medium-sized backyard seen from a bug's size. Crossing it should take about 30 seconds.
+A large backyard seen from a bug's size, 200 bug lengths across. Crossing it takes about 30 seconds. Each area has its own floor, a landmark to climb, small things to break, and one big tough thing.
 
-| Zone | Where | What it's like |
-|---|---|---|
-| Patio | Center | Start point and boss arena, open, with a few flowerpots for cover |
-| Flower bed | North | Tall stems and leaves to climb around, lots of aphids |
-| Tall grass | East | Hard to see through, good for ambushes, tougher minions |
-| Sandbox | South | Open dunes with buried loot |
-| Puddle and garden hose | West | Water to go around, with the hose as a bridge |
+| Area | Where | Way up | Small breakable | Tough breakable (stat that breaks it) |
+|---|---|---|---|---|
+| Patio | Center | None: start point and boss arena | | |
+| Flower Bed | North | Leaves winding up a giant sunflower | Seed pods | Giant bulb (Health) |
+| Ant Hill | East, in tall grass | Four dirt terraces | Puffballs | Ant nest (Power) |
+| Sandbox | South | Sand castle steps; buried loot all around | Sand towers | Sand fort (Cooldown) |
+| Pond | West | Driftwood bridge over the water | Snail shells | Pearl clam (Speed) |
+| Woodpile | North-west | Plank, then ivy; mushrooms up a stump | Spotted mushrooms | Hollow log (Power) |
+| Vegetable Patch | North-east | Ivy trellis; a beanstalk | Tomatoes | Pumpkin (Health) |
+| Picnic Table | South-east | Ruler to the bench, then ivy on the cloth | Sugar cubes | Cookie jar (Cooldown) |
+| Potting Corner | South-west | Upturned pots to a watering can | Little pots | Old urn (Speed) |
+
+- **Climbing:** walk into ivy to climb it, jump to spring off. Steps are never more than one jump apart. Orange mushrooms throw a bug about 9 up.
+- **High places** always hold a power-up and two stat patches, refilled after about 45 seconds.
+- **Breakables** drop a stat patch or a power-up. Tough ones show the badge of the stat that breaks them: with none of it they take about 7 times as many hits as with a full bar. They always drop a power-up and two patches of that stat.
+- **Falling in the pond** flings a bug back to the shore. Nobody gets hurt.
 
 ## Bosses (draft)
 
@@ -353,7 +362,7 @@ Choices made while building, where the notes above left something open. Any of t
 - The coming boss is hinted at as the match starts, and its minions appear in the yard.
 - A wave arrives every 55 seconds. Clearing it gives everyone a power-up.
 - Power-ups can be saved, up to 3: Nectar (full heal), Bottle Cap (shield), Sugar Rush (cooldowns ready and faster).
-- Seed pods break open for loot. Four stat patches raise power, cooldown speed, health or movement.
+- Each area restocks its breakables through the match. Four stat patches raise power, cooldown speed, health or movement.
 - An event every 80 seconds or so: nectar rain, a golden beetle to catch, or a feast by the flower bed.
 - Sandbox mounds hide a stat patch and a power-up.
 

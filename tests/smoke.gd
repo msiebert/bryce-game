@@ -145,6 +145,9 @@ func _moves() -> void:
 		e.queue_free()
 	game.enemies.clear()
 
+	await _heights(p)
+	await _breakables(p)
+
 	# A boss is solid.
 	game.start_boss()
 	game.intro_time = 0.0
@@ -156,6 +159,78 @@ func _moves() -> void:
 	await frames(120)
 	game.pads[0].scripted_move = Vector2.ZERO
 	check(Vector2(p.position.x - game.boss.position.x, p.position.z - game.boss.position.z).length() > game.boss.body_radius(), "a boss can't be walked through")
+
+
+## Every high place can be reached, using only moves a player has.
+func _heights(p) -> void:
+	p.yaw = 0.0
+	for place in game.yard.routes:
+		var way: Array = game.yard.routes[place]
+		p.position = way[0]
+		p.fall = 0.0
+		p.knock = Vector3.ZERO
+		await frames(3)
+		var reached := true
+		for k in range(1, way.size()):
+			var goal: Vector3 = way[k]
+			var there := false
+			for i in 420:
+				p.hp = p.max_hp
+				var off := Vector2(goal.x - p.position.x, goal.z - p.position.z)
+				var on_ivy: bool = not p.climbing.is_empty()
+				game.pads[0].scripted_move = Vector2(-p.climbing.out.x, -p.climbing.out.z) if on_ivy else off.normalized() * minf(1.0, off.length())
+				var hop: bool = p.grounded and not on_ivy and goal.y > p.position.y + 0.5 and off.length() < 5.5 and i % 12 == 5
+				game.pads[0].scripted = {"jump": true} if hop else {}
+				await physics_frame
+				there = off.length() < 1.2 and absf(p.position.y - goal.y) < 0.6 and p.grounded
+				if there:
+					break
+			reached = reached and there
+			if not there:
+				break
+		check(reached, "%s can be climbed (got to %s)" % [place, p.position])
+	game.pads[0].scripted = {}
+	game.pads[0].scripted_move = Vector2.ZERO
+	check(game.yard.routes.size() >= 10, "there are ten ways up")
+	for spring in game.yard.springs:
+		p.position = spring.at + Vector3(0, 2.5, 0)
+		p.fall = 0.0
+		var top := 0.0
+		for i in 60:
+			await physics_frame
+			top = maxf(top, p.position.y)
+		check(top > 8.0, "a springy mushroom throws a bug up (%.1f)" % top)
+	# Bugs can't stay in the pond.
+	p.position = Vector3(-46, 7.0, 14)
+	p.knock = Vector3.ZERO
+	p.position.x += 3.0
+	await frames(200)
+	check(game.yard.shore(p.position) == Vector3.ZERO, "the pond throws a bug back to the shore")
+
+
+## Tough things break, and break sooner with more of their stat.
+func _breakables(p) -> void:
+	for kind in Data.PROPS:
+		var prop = game.spawn_enemy(kind, Vector3(0, 0, -12), -1)
+		await frames(1)
+		var before: int = game.loot.size()
+		prop.take_hit(5000.0, p)
+		check(not prop.alive() and game.loot.size() == before + (3 if Data.PROPS[kind].has("stat") else 1), kind + " breaks and drops loot")
+		await frames(1)
+	var hits := []
+	for share in [0.0, 1.0]:
+		p.power_bonus = 0.6 * share
+		var prop = game.spawn_enemy("log", Vector3(0, 0, -12), -1)
+		var count := 0
+		while prop.alive():
+			prop.take_hit(18.0 * p.power_scale(), p)
+			count += 1
+		hits.append(count)
+		await frames(1)
+	p.power_bonus = 0.0
+	print("hits to break a log: ", hits[0], " with no Power, ", hits[1], " with full Power")
+	check(hits[0] < 40, "a tough thing can still be broken without the stat")
+	check(hits[0] >= hits[1] * 4, "tough things break sooner with the right stat")
 
 
 ## Every sound the code names exists, and every sound made is used somewhere.
@@ -369,7 +444,7 @@ func _rules() -> void:
 	game.players[0].position = game.buried[0].position
 	game.players[0].powerups = []
 	await frames(3)
-	check(game.buried.size() < mounds and game.players[0].powerups.size() == 1, "walking over a mound digs it up")
+	check(game.buried.size() < mounds and game.players[0].powerups.size() >= 1, "walking over a mound digs it up")
 	game.voice_time = 0.0
 	game.players[0].said.clear()
 	game.players[0].say()

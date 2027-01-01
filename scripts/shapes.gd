@@ -208,6 +208,20 @@ static func rod(parent: Node, from: Vector3, to: Vector3, radius: float, color: 
 	return node
 
 
+## Small parts aren't drawn from so far off that they'd be specks.
+static func fade_far(root: Node3D, furthest := 400.0) -> void:
+	var parts: Array = root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		parts.append(root)
+	for part in parts:
+		var size: float = (part.mesh.get_aabb().size * part.scale).length()
+		var reach := 30.0 + size * 14.0
+		if reach < 150.0 or furthest < 150.0:
+			part.visibility_range_end = minf(reach, furthest)
+		if size < 0.8:
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 static func pivot(parent: Node, pos := Vector3.ZERO) -> Node3D:
 	var node := Node3D.new()
 	node.position = pos

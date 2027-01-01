@@ -7,6 +7,7 @@ const Fx = preload("res://scripts/fx.gd")
 const Abilities = preload("res://scripts/abilities.gd")
 const Motion = preload("res://scripts/motion.gd")
 const UltFx = preload("res://scripts/ultfx.gd")
+const Icons = preload("res://scripts/icons.gd")
 
 # How much of each it takes to fill the ultimate bar from empty.
 const ULT_DAMAGE := 1800.0
@@ -39,6 +40,10 @@ var motion: Motion
 var fall := 0.0  # speed up (+) or down (-)
 var grounded := true
 var jump_wish := 0.0  # remembers a press made just before landing
+var climbing := {}  # the ivy this bug is on, from yard.climbs
+var climb_wait := 0.0  # after letting go
+var lean_up := 0.0  # how far the body has turned to face up a wall
+var hinted := {}
 var ledge_time := 0.0  # a moment to still jump after stepping off an edge
 var camera: Camera3D
 var color := Color.WHITE
@@ -158,7 +163,7 @@ func help_scale() -> float:
 
 
 func airborne() -> bool:
-	return not grounded and position.y > AIR_SAFE
+	return not grounded and position.y - game.yard.ground(position) > AIR_SAFE
 
 
 func move_speed() -> float:
@@ -215,6 +220,7 @@ func _tick_timers(delta: float) -> void:
 	basic_timer -= delta
 	dodge_timer -= delta
 	jump_wish -= delta
+	climb_wait -= delta
 	ledge_time = 0.1 if grounded else ledge_time - delta
 	invulnerable -= delta
 	shield_time -= delta
@@ -398,13 +404,95 @@ func _jump() -> void:
 	ledge_time = 0.0
 	grounded = false
 	fall = JUMP_SPEED
+	if not climbing.is_empty():
+		# Springs off the wall.
+		climb_wait = 0.35
+		knock = climbing.out * 11.0
+		climbing = {}
 	motion.leap()
 	Fx.ring(get_parent(), position, 1.2, Color(0.9, 0.9, 0.8, 0.5), 0.25)
 	game.sfx.play("jump")
 
 
+## Ivy within reach. Walking into it starts the climb.
+func _ivy(going: Vector3) -> Dictionary:
+	if climb_wait > 0.0 or not dash_data.is_empty() or ball_time > 0.0 or dodge_time > 0.0 or game.boss:
+		return {}
+	for wall in game.yard.climbs:
+		var offset: Vector3 = position - wall.at
+		var away := offset.dot(wall.out)
+		var side := absf(offset.dot(wall.out.cross(Vector3.UP)))
+		if away < -0.3 or away > 1.3 or side > wall.half or position.y < wall.at.y - 0.3 or position.y > wall.top:
+			continue
+		if not climbing.is_empty() or going.dot(-wall.out) > 0.5:
+			return wall
+	return {}
+
+
+func _climb(wall: Dictionary, going: Vector3) -> void:
+	climbing = wall
+	var into := going.dot(-wall.out)
+	var rate := 4.2 + move_speed() * 0.25
+	fall = rate * clampf(into / move_speed(), -1.0, 1.0)
+	if into > 0.0 and position.y > wall.top - 0.5:
+		fall = maxf(fall, 6.5)  # a last push up over the edge
+	var along: Vector3 = wall.out.cross(Vector3.UP)
+	velocity = along * going.dot(along) * 0.6 - wall.out * 3.0 + Vector3(0, fall, 0)
+	move_and_slide()
+	position.y = maxf(position.y, 0.0)
+	facing = atan2(wall.out.x, wall.out.z)
+	grounded = false
+	ledge_time = 0.1
+	if into < -0.2 and position.y <= wall.at.y + 0.05:
+		climbing = {}
+
+
+## Bouncy mushrooms throw a bug up to the high places.
+func _bounce() -> void:
+	if fall > 0.0 or game.boss:
+		return
+	for spring in game.yard.springs:
+		if Vector2(position.x - spring.at.x, position.z - spring.at.z).length() < spring.radius and position.y < spring.at.y + 1.7:
+			fall = spring.speed
+			grounded = false
+			ledge_time = 0.0
+			motion.leap()
+			game.sfx.play("boing")
+			pad.rumble(0.3, 0.15)
+			Fx.ring(get_parent(), position, 2.4, Color(1.0, 0.75, 0.3), 0.35)
+			var cap: Node3D = spring.cap
+			cap.scale = Vector3(4.6, 0.8, 4.6)
+			cap.create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT).tween_property(cap, "scale", Vector3(4.0, 1.5, 4.0), 0.7)
+			return
+
+
+## Bugs can't swim: the edge stops them, and a fall flings them to the shore.
+func _pond() -> void:
+	if position.y > 1.0 or game.boss:
+		return
+	var out: Vector3 = game.yard.shore(position)
+	if out == Vector3.ZERO or fall > 0.0:
+		return
+	if out.length() < 1.3 and position.y < 0.05:
+		position += out
+	elif position.y < 0.3:
+		fall = 13.0
+		grounded = false
+		knock = out.normalized() * sqrt(110.0 * (out.length() + 1.5))
+		motion.leap()
+		game.sfx.play("splash")
+		Fx.burst(get_parent(), position, Color(0.5, 0.8, 1.0), 14, 2.5)
+		Fx.ring(get_parent(), position, 2.5, Color(0.6, 0.85, 1.0), 0.5)
+
+
 ## Falls, lands and slides along whatever is solid.
 func _slide(delta: float, motion_wanted: Vector3) -> void:
+	var wall := _ivy(motion_wanted)
+	if not wall.is_empty():
+		_climb(wall, motion_wanted)
+		return
+	climbing = {}
+	_bounce()
 	# Fliers flutter down more gently.
 	fall = maxf(fall - GRAVITY * (0.75 if flying() and fall < 0.0 else 1.0) * delta, -30.0)
 	velocity = Vector3(motion_wanted.x, fall, motion_wanted.z)
@@ -479,8 +567,9 @@ func _move(delta: float, wish: Vector3) -> void:
 	var before := position
 	_slide(delta, going + push_by)
 	_bump()
-	position.x = clampf(position.x, -73.5, 73.5)
-	position.z = clampf(position.z, -73.5, 73.5)
+	_pond()
+	position.x = clampf(position.x, -98.5, 98.5)
+	position.z = clampf(position.z, -98.5, 98.5)
 	if game.in_arena_lock():
 		var flat := Vector2(position.x, position.z).limit_length(25.0)
 		position = Vector3(flat.x, position.y, flat.y)
@@ -530,7 +619,12 @@ func _animate(delta: float, wish: Vector3) -> void:
 	if flurry > 0 and motion.strike_age > 0.14:
 		motion.strike(0.16)
 	var hover := 0.35 if bug_id in ["firefly", "dragonfly", "hornet", "honeybee", "luna"] else 0.0
-	motion.step(delta, wish.length() * move_speed(), not grounded, fall, hover)
+	var hanging := not climbing.is_empty()
+	motion.step(delta, wish.length() * move_speed(), not grounded and not hanging, fall, 0.0 if hanging else hover)
+	lean_up = move_toward(lean_up, 1.35 if hanging else 0.0, delta * 7.0)
+	if lean_up > 0.0 and ball_time <= 0.0:
+		model.rotation.x += lean_up
+		model.position += Vector3(0, 0.5, 0) * lean_up
 	if ball_time > 0.0:
 		model.scale = Vector3.ONE * 2.1
 		model.rotation.x = -age * 9.0
@@ -728,6 +822,21 @@ func gain_xp(amount: int) -> void:
 		else:
 			card_text = "LEVEL %d\nStronger, tougher, quicker cooldowns" % level
 		card_time = 5.0
+
+
+## How much of a stat this bug has collected, 0 to 1.
+func stat_share(kind: String) -> float:
+	var have: float = {"cap": power_bonus, "dew": haste_bonus, "heart": health_bonus, "wing": speed_bonus}[kind]
+	return clampf(have / Icons.STATS[kind].max, 0.0, 1.0)
+
+
+## Says, once for each stat, what would break this faster.
+func hint_stat(kind: String) -> void:
+	if hinted.has(kind):
+		return
+	hinted[kind] = true
+	card_text = "TOUGH!\nMore %s breaks this faster" % Icons.STATS[kind].name
+	card_time = 3.0
 
 
 ## City Trial style patches picked up around the yard.

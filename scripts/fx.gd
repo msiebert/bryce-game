@@ -4,6 +4,14 @@ extends RefCounted
 const S = preload("res://scripts/shapes.gd")
 
 
+static var yard: Node3D  # set by the game, so marks lie on whatever is below them
+
+
+## The floor under a point.
+static func floor_at(pos: Vector3) -> float:
+	return yard.ground(pos) if is_instance_valid(yard) else 0.0
+
+
 ## Self-lit colors, deepened so film tonemapping does not fade red to salmon.
 ## They stay under the bloom threshold, so warnings keep crisp edges.
 static func lit(color: Color) -> Color:
@@ -31,7 +39,7 @@ static func disc(parent: Node, pos: Vector3, radius: float, color: Color, height
 	node.mesh = mesh
 	node.material_override = _flat(color)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.position = Vector3(pos.x, 0.13, pos.z)
+	node.position = Vector3(pos.x, floor_at(pos) + 0.13, pos.z)
 	parent.add_child(node)
 	return node
 
@@ -44,7 +52,7 @@ static func hoop(parent: Node, pos: Vector3, radius: float, color: Color, thickn
 	node.mesh = mesh
 	node.material_override = _flat(color)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.position = Vector3(pos.x, 0.18, pos.z)
+	node.position = Vector3(pos.x, floor_at(pos) + 0.18, pos.z)
 	parent.add_child(node)
 	return node
 

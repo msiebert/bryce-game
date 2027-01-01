@@ -39,9 +39,17 @@ func _key_light() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_max_distance = 120.0
+	sun.add_to_group("sun")
 	# Full depth for tall casters: squashing the trees left speckled holes.
 	sun.directional_shadow_pancake_size = 0.0
 	add_child(sun)
+
+
+## With the screen in quarters, far shadows are too small to miss.
+static func share_shadows(tree: SceneTree, views: int) -> void:
+	for sun in tree.get_nodes_in_group("sun"):
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if views > 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = 65.0 if views > 2 else 120.0
 
 
 ## One quad that inks outlines for every camera that sees this world.

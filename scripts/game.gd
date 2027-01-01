@@ -13,11 +13,11 @@ const Board = preload("res://scripts/board.gd")
 const Player = preload("res://scripts/player.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
+const Atmosphere = preload("res://scripts/atmosphere.gd")
 const Backyard = preload("res://scripts/backyard.gd")
 
 const WAVE_EVERY := 55.0
-const AMBIENT := 55
-const PODS := 22
+const AMBIENT := 55  # and 7 more for each player
 const EVENT_EVERY := 80.0
 
 var state := "title"
@@ -43,6 +43,7 @@ var wave_left := 0
 var ambient_timer := 0.0
 var pod_timer := 0.0
 var event_timer := 70.0
+var heights_timer := 45.0
 var banner_text := ""
 var banner_time := 0.0
 var voice_time := 0.0
@@ -87,6 +88,7 @@ func _new_world() -> void:
 	add_child(world)
 	yard = Backyard.new()
 	world.add_child(yard)
+	Fx.yard = yard
 	players = []
 	enemies = []
 	loot = []
@@ -167,12 +169,14 @@ func start_match(picks: Array, tutorial := false) -> void:
 			var a := TAU * i / 8.0
 			spawn_enemy("aphid", Vector3(cos(a) * 10.0, 0, sin(a) * 10.0))
 	else:
-		for i in AMBIENT:
+		for zone in ZONES:
+			if zone.has("small"):
+				_stock(zone, 4, 1)
+		_stock_heights()
+		for i in _ambient_wanted():
 			_spawn_ambient()
-		for i in PODS:
-			_spawn_pod()
 		for i in 10:
-			_bury(_open_spot(ZONES[2]))
+			_bury(_open_spot(ZONES[2], 1.5))
 		event_timer = minf(70.0, prep_seconds * 0.4)  # short matches get one too
 		banner(Data.BOSSES[boss_id].forecast, 7.0)
 	sfx.play("start")
@@ -190,6 +194,7 @@ func _build_split_screen() -> void:
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screens.add_child(back)
 	var count := players.size()
+	Atmosphere.share_shadows(get_tree(), count)
 	for i in count:
 		var holder := SubViewportContainer.new()
 		holder.stretch = true
@@ -387,13 +392,18 @@ func _run_prep(delta: float) -> void:
 	ambient_timer -= delta
 	if ambient_timer <= 0.0:
 		ambient_timer = 1.2
-		if enemies.filter(func(e) -> bool: return e.wave == 0).size() < AMBIENT:
+		if enemies.filter(func(e) -> bool: return e.wave == 0).size() < _ambient_wanted():
 			_spawn_ambient()
 	pod_timer -= delta
 	if pod_timer <= 0.0:
-		pod_timer = 7.0
-		if enemies.filter(func(e) -> bool: return e.id == "pod").size() < PODS:
-			_spawn_pod()
+		pod_timer = 9.0
+		var zone: Dictionary = ZONES.pick_random()
+		if zone.has("small"):
+			_stock(zone, 4, 1)
+	heights_timer -= delta
+	if heights_timer <= 0.0:
+		heights_timer = 45.0
+		_stock_heights()
 	event_timer -= delta
 	if event_timer <= 0.0 and time_left > 30.0:
 		event_timer = EVENT_EVERY
@@ -402,51 +412,97 @@ func _run_prep(delta: float) -> void:
 	for item in loot.duplicate():
 		item.node.get_child(0).position.y = sin(Time.get_ticks_msec() / 350.0 + item.node.position.x) * 0.15
 		for p in players:
-			if not p.downed and p.position.distance_to(Vector3(item.node.position.x, 0, item.node.position.z)) < 1.8:
-				_collect(p, item)
+			if not p.downed and p.position.distance_to(item.node.position - Vector3(0, 1.1, 0)) < 1.9 and _collect(p, item):
 				break
 
 
-# Zone centres: flower bed, tall grass, sandbox, puddle crossing, open lawn.
+# The areas of the yard. Each has its own breakables (small ones, and a big tough
+# one), and its own mix of bugs. The open lawn has neither.
 const ZONES := [
-	[Vector3(0, 0, -52), Vector2(27, 15)], [Vector3(50, 0, 0), Vector2(19, 24)],
-	[Vector3(0, 0, 52), Vector2(21, 14)], [Vector3(-48, 0, 0), Vector2(18, 3)],
-	[Vector3(-30, 0, -30), Vector2(20, 20)], [Vector3(30, 0, 30), Vector2(20, 20)],
+	{"name": "The Flower Bed", "at": Vector3(0, 0, -52), "half": Vector2(27, 15), "small": "pod", "big": "bulb", "bugs": "calm"},
+	{"name": "The Ant Hill", "at": Vector3(66, 0, 0), "half": Vector2(27, 28), "small": "puff", "big": "nest", "bugs": "fierce"},
+	{"name": "The Sandbox", "at": Vector3(0, 0, 52), "half": Vector2(21, 14), "small": "sand", "big": "fort", "bugs": "mixed"},
+	{"name": "The Pond", "at": Vector3(-48, 0, 0), "half": Vector2(22, 34), "small": "snail", "big": "clam", "bugs": "mixed"},
+	{"name": "The Woodpile", "at": Vector3(-68, 0, -78), "half": Vector2(28, 19), "small": "shroom", "big": "log", "bugs": "fierce"},
+	{"name": "The Vegetable Patch", "at": Vector3(68, 0, -74), "half": Vector2(26, 23), "small": "tomato", "big": "pumpkin", "bugs": "calm"},
+	{"name": "The Picnic Table", "at": Vector3(70, 0, 70), "half": Vector2(26, 25), "small": "cube", "big": "jar", "bugs": "mixed"},
+	{"name": "The Potting Corner", "at": Vector3(-70, 0, 70), "half": Vector2(26, 26), "small": "pot", "big": "urn", "bugs": "fierce"},
+	{"name": "", "at": Vector3(-28, 0, -22), "half": Vector2(20, 14), "bugs": "mixed"},
+	{"name": "", "at": Vector3(28, 0, 26), "half": Vector2(20, 10), "bugs": "mixed"},
 ]
 
 
-func _spot_in(zone: Array) -> Vector3:
-	return zone[0] + Vector3(randf_range(-zone[1].x, zone[1].x), 0, randf_range(-zone[1].y, zone[1].y))
+func _spot_in(at: Vector3, half: Vector2) -> Vector3:
+	return at + Vector3(randf_range(-half.x, half.x), 0, randf_range(-half.y, half.y))
+
+
+## The named area a point is in, or {}.
+func area_at(pos: Vector3) -> Dictionary:
+	for zone in ZONES:
+		if zone.has("small") and absf(pos.x - zone.at.x) < zone.half.x + 2.0 and absf(pos.z - zone.at.z) < zone.half.y + 2.0:
+			return zone
+	return {}
+
+
+func _ambient_wanted() -> int:
+	return AMBIENT + players.size() * 7
 
 
 func _spawn_ambient() -> void:
-	var zone: Array = ZONES.pick_random()
+	var zone: Dictionary = ZONES.pick_random()
 	var special: Array = Data.BOSSES[boss_id].minions
 	var kind := "aphid"
 	var roll := randf()
-	if zone == ZONES[0]:
-		kind = "aphid" if roll < 0.8 else "grub"
-	elif zone == ZONES[1]:
-		kind = special.pick_random() if roll < 0.55 else ("wasp" if roll < 0.65 else "grub")
-	else:
-		kind = "aphid" if roll < 0.5 else ("grub" if roll < 0.62 else special.pick_random())
-	var spot := _spot_in(zone)
+	match zone.bugs:
+		"calm":
+			kind = "aphid" if roll < 0.8 else "grub"
+		"fierce":
+			kind = special.pick_random() if roll < 0.55 else ("wasp" if roll < 0.65 else "grub")
+		_:
+			kind = "aphid" if roll < 0.5 else ("grub" if roll < 0.62 else special.pick_random())
+	var spot := _open_spot(zone, 0.8)
 	if nearest_player(spot, 14.0):
 		return
 	spawn_enemy(kind, spot)
 
 
-func _spawn_pod() -> void:
-	spawn_enemy("pod", _open_spot(ZONES.pick_random()), -1)
+## Keeps every area stocked with things to break.
+func _stock(zone: Dictionary, wanted_small: int, wanted_big: int) -> void:
+	var small := 0
+	var big := 0
+	for e in enemies:
+		if e.id == zone.small and area_at(e.position) == zone:
+			small += 1
+		elif e.id == zone.big and e.position.y < 1.0:
+			big += 1
+	for i in wanted_small - small:
+		_place(zone.small, _open_spot(zone, 2.0))
+	for i in wanted_big - big:
+		_place(zone.big, _open_spot(zone, 3.0))
 
 
-## A spot with nothing solid on it, for things that stay put.
-func _open_spot(zone: Array) -> Vector3:
-	var spot := _spot_in(zone)
-	for i in 20:
-		if yard.ground(spot) <= 0.0 and yard.push_out(spot, 1.2, false).is_equal_approx(spot):
+func _place(kind: String, spot: Vector3) -> void:
+	if not nearest_player(spot, 7.0) or clock < 1.0:
+		spawn_enemy(kind, spot, -1).rotation.y = randf() * TAU
+
+
+## A prize on each high place, for whoever climbs up.
+func _stock_heights() -> void:
+	for spot in yard.high:
+		var taken := loot.any(func(item: Dictionary) -> bool: return item.node.position.distance_to(spot) < 4.0)
+		if not taken and not nearest_player(spot, 12.0):
+			_drop_loot(spot, "", true)
+			for i in 2:
+				_drop_loot(spot + Vector3(-1.3 + i * 2.6, 0, 0.6))
+
+
+## A spot with nothing solid on it or close by.
+func _open_spot(zone: Dictionary, room := 1.2) -> Vector3:
+	var spot := _spot_in(zone.at, zone.half)
+	for i in 150:
+		if yard.open(spot, room) and not enemies.any(func(e) -> bool: return e.info.get("static", false) and e.position.distance_to(spot) < room + 2.0):
 			break
-		spot = _spot_in(zone)
+		spot = _spot_in(zone.at, zone.half)
 	return spot
 
 
@@ -487,8 +543,8 @@ func start_event(kind: String) -> void:
 			banner("Event: A golden beetle is loose! Catch it.", 4.0)
 		"feast":
 			for i in 12:
-				spawn_enemy("aphid", _spot_in([Vector3(0, 0, -24), Vector2(8, 5)]))
-				spawn_enemy("pod", _spot_in([Vector3(0, 0, -24), Vector2(10, 6)]), -1)
+				spawn_enemy("aphid", _spot_in(Vector3(0, 0, -24), Vector2(8, 5)))
+				spawn_enemy("pod", _spot_in(Vector3(0, 0, -24), Vector2(10, 6)), -1)
 			banner("Event: Feast by the flower bed!", 4.0)
 	sfx.play("event")
 
@@ -521,7 +577,7 @@ func _spawn_wave() -> void:
 		if wave > 2 and i % 7 == 0:
 			kind = "wasp"
 		var spot: Vector3 = target.position + Vector3(cos(angle) * 18.0, 0, sin(angle) * 18.0) + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
-		spot = Vector3(clampf(spot.x, -72, 72), 0, clampf(spot.z, -72, 72))
+		spot = yard.push_out(Vector3(clampf(spot.x, -96, 96), 0, clampf(spot.z, -96, 96)), 1.0, false)
 		spawn_enemy(kind, spot, wave)
 	wave_left = count
 	banner("Wave %d is coming! Clear it for a power-up." % wave, 3.5)
@@ -554,7 +610,14 @@ func enemy_died(e, attacker) -> void:
 			p.add_powerup(Data.POWERUPS.keys().pick_random())
 		sfx.play("team")
 		banner("Golden beetle caught! Power-ups for everyone.", 3.5)
-	elif e.id == "pod" or randf() < (0.3 if e.info.xp > 10 else 0.12):
+	elif e.info.has("stat"):
+		# The big ones always hold a power-up, and two of their own stat.
+		_drop_loot(e.position, "", true)
+		for i in 2:
+			_drop_loot(e.position + Vector3(-2.0 + i * 4.0, 0, 1.0), e.info.stat)
+	elif e.info.has("shape") or e.id == "pod":
+		_drop_loot(e.position, "", randf() < 0.22)
+	elif randf() < (0.3 if e.info.xp > 10 else 0.12):
 		_drop_loot(e.position)
 	if e.wave == wave and e.wave > 0:
 		wave_left -= 1
@@ -565,30 +628,43 @@ func enemy_died(e, attacker) -> void:
 			sfx.play("levelup")
 
 
-func _drop_loot(at: Vector3) -> void:
-	var kind: String = Icons.STATS.keys().pick_random()
-	var tint: Color = Icons.STATS[kind].color
+## Leaves a stat patch, or a power-up, on whatever is below. No kind means any.
+func _drop_loot(at: Vector3, kind := "", power := false) -> void:
+	var book: Dictionary = Data.POWERUPS if power else Icons.STATS
+	if kind == "":
+		kind = book.keys().pick_random()
+	var tint: Color = book[kind].color
 	var node := Node3D.new()
-	at = yard.push_out(Vector3(clampf(at.x, -72, 72), 0, clampf(at.z, -72, 72)), 0.8, true)
+	at = yard.push_out(Vector3(clampf(at.x, -96, 96), at.y, clampf(at.z, -96, 96)), 0.8, false)
 	node.position = Vector3(at.x, yard.ground(at) + 1.1, at.z)
 	world.add_child(node)
-	# A badge with the stat's icon that always faces the player.
+	# A badge with its icon that always faces the player. Power-ups are bigger.
 	var badge := Sprite3D.new()
-	badge.texture = Icons.badge("stat_" + kind, tint)
-	badge.pixel_size = 1.5 / badge.texture.get_width()
+	badge.texture = Icons.badge(kind if power else "stat_" + kind, tint)
+	badge.pixel_size = (2.1 if power else 1.5) / badge.texture.get_width()
 	badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	badge.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	badge.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	node.add_child(badge)
-	loot.append({"node": node, "kind": kind})
+	loot.append({"node": node, "kind": kind, "power": power})
 
 
-func _collect(p, item: Dictionary) -> void:
+## Returns false if the bug has no room for it.
+func _collect(p, item: Dictionary) -> bool:
+	if item.power and p.powerups.size() >= 3:
+		return false
 	loot.erase(item)
 	item.node.queue_free()
-	p.add_patch(item.kind)
-	Fx.ring(world, p.position, 1.6, Icons.STATS[item.kind].color, 0.3)
-	sfx.play("pickup")
+	if item.power:
+		p.add_powerup(item.kind)
+		p.score.loot += 1
+		Fx.text(world, p.position, Data.POWERUPS[item.kind].name, Data.POWERUPS[item.kind].color, 64)
+		sfx.play("ok")
+	else:
+		p.add_patch(item.kind)
+		sfx.play("pickup")
+	Fx.ring(world, p.position, 1.6, (Data.POWERUPS if item.power else Icons.STATS)[item.kind].color, 0.3)
+	return true
 
 
 # --- tutorial --------------------------------------------------------------

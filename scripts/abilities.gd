@@ -18,13 +18,23 @@ static func dist(a: Vector3, b: Vector3) -> float:
 
 
 ## Best enemy within reach, preferring what the camera looks at.
+## A point on the floor, at about the height this player stands on.
+static func floor_spot(p, v: Vector3) -> Vector3:
+	return Vector3(v.x, p.game.yard.ground(Vector3(v.x, p.position.y, v.z), 1.5), v.z)
+
+
+## Close enough in height to be hit. Bosses are tall enough to always count.
+static func level_with(from: float, e: Node3D, leeway := 4.5) -> bool:
+	return e.is_boss or absf(e.position.y - from) < leeway
+
+
 static func aim_enemy(p, reach: float) -> Node3D:
 	var best: Node3D = null
 	var best_score := INF
 	var look: Vector3 = p.camera_forward()
 	for e in p.game.targets():
 		var d: float = dist(e.position, p.position) - e.radius
-		if d > reach:
+		if d > reach or not level_with(p.position.y, e, 4.5 if reach < 6.0 else 14.0):
 			continue
 		var facing_it := look.dot(flat(e.position - p.position).normalized())
 		var s: float = d * (2.0 - facing_it) - (6.0 if e.is_boss else 0.0)
@@ -53,16 +63,16 @@ static func aim_ally(p, reach: float, include_downed := false) -> Node3D:
 static func aim_point(p, reach: float) -> Vector3:
 	var e := aim_enemy(p, reach)
 	if e:
-		return flat(e.position)
-	return flat(p.position) + p.camera_forward() * reach * 0.7
+		return Vector3(e.position.x, p.game.yard.ground(e.position), e.position.z)
+	return floor_spot(p, p.position + p.camera_forward() * reach * 0.7)
 
 
 static func enemies_within(p, center: Vector3, radius: float) -> Array:
-	return p.game.targets().filter(func(e: Node3D) -> bool: return dist(e.position, center) <= radius + e.radius)
+	return p.game.targets().filter(func(e: Node3D) -> bool: return dist(e.position, center) <= radius + e.radius and level_with(center.y, e))
 
 
 static func allies_within(p, center: Vector3, radius: float) -> Array:
-	return p.game.players.filter(func(a: Node3D) -> bool: return not a.downed and dist(a.position, center) <= radius)
+	return p.game.players.filter(func(a: Node3D) -> bool: return not a.downed and dist(a.position, center) <= radius and absf(a.position.y - center.y) < 6.0)
 
 
 static func hit_area(p, center: Vector3, radius: float, damage: float, combo := false) -> int:
@@ -78,6 +88,8 @@ static func hit_front(p, reach: float, damage: float, combo := false, width := 0
 	var dir: Vector3 = p.forward()
 	for e in p.game.targets():
 		var offset := flat(e.position - p.position)
+		if not level_with(p.position.y, e):
+			continue
 		if offset.length() <= reach + e.radius and (offset.length() < e.radius + 0.8 or offset.normalized().dot(dir) > width):
 			e.take_hit(damage * p.power_scale(), p, combo)
 			count += 1
@@ -91,7 +103,7 @@ static func zone(p, center: Vector3, radius: float, life: float, interval: float
 	z.radius = radius
 	z.life = life
 	z.interval = interval
-	z.position = flat(center)
+	z.position = Vector3(center.x, p.game.yard.ground(center), center.z)
 	p.get_parent().add_child(z)
 	if color.a > 0.0:
 		Fx.disc(z, Vector3.ZERO, radius, color)
@@ -174,7 +186,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			var stun_for: float = ability.stun * (2.0 if combo == "longgrab" else 1.0)
 			target.stun(stun_for)
 			if not target.is_boss:
-				target.position = flat(p.position + p.forward() * 1.8)
+				target.position = floor_spot(p, p.position + p.forward() * 1.8)
 			p.held_enemy = target
 			p.grab_time = stun_for
 			target.take_hit(ability.dmg * p.power_scale(), p, combo != "")
@@ -339,7 +351,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			var ally := aim_ally(p, ability.reach, true)
 			if not ally:
 				return false
-			var to: Vector3 = flat(p.position) + p.forward() * 1.8
+			var to: Vector3 = floor_spot(p, p.position + p.forward() * 1.8)
 			_thread(world, chest, ally.position + Vector3(0, 1, 0))
 			ally.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(ally, "position", to, 0.25)
 			ally.invulnerable = maxf(ally.invulnerable, 0.8)
@@ -395,6 +407,8 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				away = flat(p.position - p.game.boss.position).normalized()
 			var to: Vector3 = flat(p.position) + away * ability.carry
 			to = Vector3(clampf(to.x, -23, 23) if p.game.boss else to.x, 0, clampf(to.z, -23, 23) if p.game.boss else to.z)
+			if not p.game.boss:
+				to = floor_spot(p, p.game.yard.push_out(Vector3(clampf(to.x, -96, 96), p.position.y, clampf(to.z, -96, 96)), 1.5, false))
 			for who in [p, ally]:
 				who.invulnerable = maxf(who.invulnerable, 0.9)
 				var start: Vector3 = who.position
@@ -441,8 +455,8 @@ static func aim_ground(p, reach: float) -> Vector3:
 	var ally := aim_ally(p, reach)
 	if p.role == "healer":
 		if ally and ally.hp < ally.max_hp:
-			return flat(ally.position)
-		return flat(p.position) if p.hp < p.max_hp else flat(p.position) + p.camera_forward() * 4.0
+			return floor_spot(p, ally.position)
+		return floor_spot(p, p.position + (Vector3.ZERO if p.hp < p.max_hp else p.camera_forward() * 4.0))
 	return aim_point(p, reach)
 
 
@@ -506,7 +520,7 @@ static func _fling(p, ability: Dictionary, combo: String) -> void:
 		if e != held and dist(e.position, p.position) <= ability.reach + e.radius:
 			if not best or dist(e.position, p.position) < dist(best.position, p.position):
 				best = e
-	var to: Vector3 = flat(best.position) if best else flat(p.position) + p.camera_forward() * ability.reach
+	var to: Vector3 = floor_spot(p, best.position if best else p.position + p.camera_forward() * ability.reach)
 	p.face(to)
 	var radius := 4.5 if combo == "explode" else 2.0
 	var damage: float = ability.dmg * (1.6 if combo == "explode" else 1.0)
@@ -521,7 +535,7 @@ static func _fling(p, ability: Dictionary, combo: String) -> void:
 		tween.tween_method(func(t: float) -> void:
 			held.position = start.lerp(to, t) + Vector3(0, sin(t * PI) * 2.5, 0), 0.0, 1.0, 0.35)
 		tween.tween_callback(func() -> void:
-			held.position.y = 0.0
+			held.position.y = to.y
 			land.call())
 	else:
 		Fx.lob(world, p.position + Vector3(0, 1.5, 0), to, Color(0.6, 0.55, 0.5), 0.8, 0.35, land)

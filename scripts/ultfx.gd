@@ -23,7 +23,7 @@ class Anim extends Node3D:
 			if not is_instance_valid(follow) or follow.downed:
 				queue_free()
 				return
-			position = Vector3(follow.position.x, 0, follow.position.z)
+			position = Vector3(follow.position.x, Fx.floor_at(follow.position), follow.position.z)
 		if update.is_valid():
 			update.call(age)
 		if age >= life:
@@ -80,7 +80,7 @@ static func _anim(world: Node, at: Vector3, life: float, follow: Node3D = null) 
 	var node := Anim.new()
 	node.life = life
 	node.follow = follow
-	node.position = Vector3(at.x, 0, at.z)
+	node.position = Vector3(at.x, Fx.floor_at(at), at.z)
 	world.add_child(node)
 	return node
 
@@ -332,7 +332,7 @@ static func _cuts(world: Node, p) -> void:
 	var finished := [false]
 	anim.update = func(age: float) -> void:
 		if is_instance_valid(victim) and age < 1.15:
-			anim.position = Vector3(victim.position.x, 0, victim.position.z)
+			anim.position = Vector3(victim.position.x, Fx.floor_at(victim.position), victim.position.z)
 		for i in ghosts.size():
 			ghosts[i].visible = age > i * 0.1 and age < 1.2
 		ghost_paint.albedo_color.a = 0.6 + sin(age * 40.0) * 0.15
