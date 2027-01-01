@@ -148,6 +148,7 @@ func _moves() -> void:
 	await _heights(p)
 	await _breakables(p)
 	await _gear(p)
+	await _locals(p)
 
 	# A boss is solid.
 	game.start_boss()
@@ -347,6 +348,59 @@ func _gear(p) -> void:
 	p.parts = {}
 	p.ability_list = p.plain_abilities
 	dummy.queue_free()
+	game.enemies.clear()
+
+
+## The bugs of each area live there, and act the way they should.
+func _locals(p) -> void:
+	p.hp = p.max_hp
+	p.position = Vector3(0, 0, 4)
+	p.knock = Vector3.ZERO
+	p.invulnerable = 0.0
+	for zone in game.ZONES:
+		for kind in zone.bugs:
+			check(Data.MINIONS.has(kind), "no such bug: " + kind)
+	# An antlion stays buried until someone comes near, then pounces.
+	var lion = game.spawn_enemy("antlion", Vector3(0, 0, -6))
+	await frames(40)
+	check(lion._buried and lion.position.distance_to(Vector3(0, 0, -6)) < 0.1, "an antlion waits buried")
+	p.position = Vector3(0, 0, -1.5)
+	await frames(50)
+	check(not lion._buried and lion.position.distance_to(p.position) < 3.5, "an antlion bursts out and pounces")
+	lion.queue_free()
+	game.enemies.erase(lion)
+	# One hurt ant calls the others from further than they can see.
+	p.position = Vector3(0, 0, 14)
+	var ants := []
+	for i in 3:
+		ants.append(game.spawn_enemy("soldier", Vector3(i * 2.0 - 2.0, 0, -3)))
+	await frames(5)
+	ants[0].take_hit(1.0, p)
+	await frames(120)
+	for ant in ants:
+		check(ant.position.z > 1.0, "ants come to help each other")
+		ant.queue_free()
+	game.enemies.clear()
+	# A bumblebee minds its own business until it is hit.
+	var bee = game.spawn_enemy("bumble", p.position + Vector3(0, 0, -5))
+	p.hp = p.max_hp
+	await frames(90)
+	check(p.hp == p.max_hp and bee.roused <= 0.0, "a bumblebee leaves bugs alone")
+	bee.take_hit(1.0, p)
+	check(bee.roused > 0.0, "a hit bumblebee fights back")
+	bee.queue_free()
+	# A stinkbug leaves a cloud behind.
+	var stinker = game.spawn_enemy("stinkbug", p.position + Vector3(0, 0, -1.5))
+	await frames(2)
+	p.hp = p.max_hp
+	p.invulnerable = 0.0
+	stinker.take_hit(100000.0, p)
+	await frames(60)
+	check(p.hp < p.max_hp, "a stinkbug's cloud stings")
+	p.hp = p.max_hp
+	# A water strider crosses the pond; an aphid can't.
+	check(game.yard.push_out(Vector3(-48, 0, 14), 0.5, true) == Vector3(-48, 0, 14), "swimmers can cross the pond")
+	check(game.yard.push_out(Vector3(-47, 0, 14), 0.5, false) != Vector3(-47, 0, 14), "others go round it")
 	game.enemies.clear()
 
 

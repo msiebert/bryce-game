@@ -151,6 +151,24 @@ const MINIONS := {
 	"flea": {"name": "Flea", "health": 2.0, "speed": 9.0, "damage": 2.0, "xp": 6, "color": Color(0.35, 0.2, 0.18), "size": 0.45},
 	"tick": {"name": "Tick", "health": 5.0, "speed": 2.0, "damage": 5.0, "xp": 28, "color": Color(0.5, 0.18, 0.15), "size": 0.75},
 	"angryant": {"name": "Angry ant", "health": 3.0, "speed": 6.0, "damage": 4.0, "xp": 14, "color": Color(0.85, 0.2, 0.12), "size": 0.55},
+	# The bugs that live in each area. leaps: pounces from a distance. swarm: one
+	# hurt calls the others. calm: leaves you be until hit. ambush: waits buried.
+	# gas: bursts into a stinging cloud. swims: crosses the pond.
+	"bumble": {"name": "Bumblebee", "health": 4.0, "speed": 6.0, "damage": 4.0, "xp": 18, "color": Color(1.0, 0.76, 0.12), "size": 0.7, "flying": true, "calm": true},
+	"worker": {"name": "Worker ant", "health": 2.0, "speed": 6.0, "damage": 2.0, "xp": 8, "color": Color(0.72, 0.2, 0.1), "size": 0.5, "swarm": true},
+	"soldier": {"name": "Soldier ant", "health": 6.0, "speed": 4.0, "damage": 5.0, "xp": 24, "color": Color(0.5, 0.11, 0.08), "size": 0.8, "swarm": true},
+	"hopper": {"name": "Sand hopper", "health": 2.0, "speed": 4.0, "damage": 2.0, "xp": 9, "color": Color(0.95, 0.72, 0.5), "size": 0.55, "leaps": true},
+	"antlion": {"name": "Antlion", "health": 6.0, "speed": 5.0, "damage": 6.0, "xp": 26, "color": Color(0.72, 0.55, 0.34), "size": 0.85, "leaps": true, "ambush": true},
+	"strider": {"name": "Water strider", "health": 3.0, "speed": 9.0, "damage": 3.0, "xp": 12, "color": Color(0.25, 0.36, 0.45), "size": 0.6, "swims": true},
+	"boatman": {"name": "Water boatman", "health": 5.0, "speed": 4.0, "damage": 4.0, "xp": 18, "color": Color(0.3, 0.45, 0.3), "size": 0.75, "swims": true},
+	"termite": {"name": "Termite", "health": 2.0, "speed": 4.0, "damage": 2.0, "xp": 8, "color": Color(0.88, 0.66, 0.4), "size": 0.5, "swarm": true},
+	"jaws": {"name": "Termite soldier", "health": 7.0, "speed": 3.0, "damage": 6.0, "xp": 26, "color": Color(0.8, 0.55, 0.3), "size": 0.85, "swarm": true},
+	"hornworm": {"name": "Tomato hornworm", "health": 7.0, "speed": 1.0, "damage": 3.0, "xp": 20, "color": Color(0.45, 0.78, 0.25), "size": 0.8},
+	"stinkbug": {"name": "Stinkbug", "health": 5.0, "speed": 3.0, "damage": 3.0, "xp": 20, "color": Color(0.36, 0.55, 0.25), "size": 0.75, "gas": true},
+	"fly": {"name": "Housefly", "health": 2.0, "speed": 9.0, "damage": 2.0, "xp": 10, "color": Color(0.24, 0.28, 0.34), "size": 0.55, "flying": true},
+	"roach": {"name": "Cockroach", "health": 5.0, "speed": 8.0, "damage": 4.0, "xp": 20, "color": Color(0.52, 0.23, 0.09), "size": 0.75},
+	"earwig": {"name": "Earwig", "health": 4.0, "speed": 6.0, "damage": 5.0, "xp": 16, "color": Color(0.5, 0.24, 0.13), "size": 0.65},
+	"jumper": {"name": "Jumping spider", "health": 4.0, "speed": 5.0, "damage": 5.0, "xp": 22, "color": Color(0.35, 0.34, 0.42), "size": 0.7, "leaps": true},
 	# Breakable seed pods and the golden beetle event, in the spirit of City Trial boxes.
 	"pod": {"name": "Seed pod", "health": 2.0, "speed": 0.0, "damage": 0.0, "xp": 4, "color": Color(0.78, 0.55, 0.25), "size": 0.8, "static": true},
 	"golden": {"name": "Golden beetle", "health": 9.0, "speed": 8.0, "damage": 0.0, "xp": 40, "color": Color(1.0, 0.82, 0.15), "size": 0.9, "flees": true},

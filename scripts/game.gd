@@ -430,18 +430,18 @@ func _run_prep(delta: float) -> void:
 
 
 # The areas of the yard. Each has its own breakables (small ones, and a big tough
-# one), and its own mix of bugs. The open lawn has neither.
+# one), and the bugs that live there. The open lawn has neither.
 const ZONES := [
-	{"name": "The Flower Bed", "at": Vector3(0, 0, -52), "half": Vector2(27, 15), "small": "pod", "big": "bulb", "bugs": "calm"},
-	{"name": "The Ant Hill", "at": Vector3(66, 0, 0), "half": Vector2(27, 28), "small": "puff", "big": "nest", "bugs": "fierce"},
-	{"name": "The Sandbox", "at": Vector3(0, 0, 52), "half": Vector2(21, 14), "small": "sand", "big": "fort", "bugs": "mixed"},
-	{"name": "The Pond", "at": Vector3(-48, 0, 0), "half": Vector2(22, 34), "small": "snail", "big": "clam", "bugs": "mixed"},
-	{"name": "The Woodpile", "at": Vector3(-68, 0, -78), "half": Vector2(28, 19), "small": "shroom", "big": "log", "bugs": "fierce"},
-	{"name": "The Vegetable Patch", "at": Vector3(68, 0, -74), "half": Vector2(26, 23), "small": "tomato", "big": "pumpkin", "bugs": "calm"},
-	{"name": "The Picnic Table", "at": Vector3(70, 0, 70), "half": Vector2(26, 25), "small": "cube", "big": "jar", "bugs": "mixed"},
-	{"name": "The Potting Corner", "at": Vector3(-70, 0, 70), "half": Vector2(26, 26), "small": "pot", "big": "urn", "bugs": "fierce"},
-	{"name": "", "at": Vector3(-28, 0, -22), "half": Vector2(20, 14), "bugs": "mixed"},
-	{"name": "", "at": Vector3(28, 0, 26), "half": Vector2(20, 10), "bugs": "mixed"},
+	{"name": "The Flower Bed", "at": Vector3(0, 0, -52), "half": Vector2(27, 15), "small": "pod", "big": "bulb", "bugs": ["aphid", "aphid", "bumble"]},
+	{"name": "The Ant Hill", "at": Vector3(66, 0, 0), "half": Vector2(27, 28), "small": "puff", "big": "nest", "bugs": ["worker", "worker", "soldier"]},
+	{"name": "The Sandbox", "at": Vector3(0, 0, 52), "half": Vector2(21, 14), "small": "sand", "big": "fort", "bugs": ["hopper", "hopper", "antlion"]},
+	{"name": "The Pond", "at": Vector3(-48, 0, 0), "half": Vector2(22, 34), "small": "snail", "big": "clam", "bugs": ["strider", "strider", "boatman"]},
+	{"name": "The Woodpile", "at": Vector3(-68, 0, -78), "half": Vector2(28, 19), "small": "shroom", "big": "log", "bugs": ["termite", "termite", "jaws"]},
+	{"name": "The Vegetable Patch", "at": Vector3(68, 0, -74), "half": Vector2(26, 23), "small": "tomato", "big": "pumpkin", "bugs": ["hornworm", "aphid", "stinkbug"]},
+	{"name": "The Picnic Table", "at": Vector3(70, 0, 70), "half": Vector2(26, 25), "small": "cube", "big": "jar", "bugs": ["fly", "roach", "fly"]},
+	{"name": "The Potting Corner", "at": Vector3(-70, 0, 70), "half": Vector2(26, 26), "small": "pot", "big": "urn", "bugs": ["earwig", "earwig", "jumper"]},
+	{"name": "", "at": Vector3(-28, 0, -22), "half": Vector2(20, 14), "bugs": ["aphid", "grub", "aphid"]},
+	{"name": "", "at": Vector3(28, 0, 26), "half": Vector2(20, 10), "bugs": ["aphid", "grub", "wasp"]},
 ]
 
 
@@ -463,20 +463,16 @@ func _ambient_wanted() -> int:
 
 func _spawn_ambient() -> void:
 	var zone: Dictionary = ZONES.pick_random()
-	var special: Array = Data.BOSSES[boss_id].minions
-	var kind := "aphid"
-	var roll := randf()
-	match zone.bugs:
-		"calm":
-			kind = "aphid" if roll < 0.8 else "grub"
-		"fierce":
-			kind = special.pick_random() if roll < 0.55 else ("wasp" if roll < 0.65 else "grub")
-		_:
-			kind = "aphid" if roll < 0.5 else ("grub" if roll < 0.62 else special.pick_random())
+	# The bugs that live here, and a few of the coming boss's own.
+	var kind: String = zone.bugs.pick_random() if randf() < 0.78 else Data.BOSSES[boss_id].minions.pick_random()
 	var spot := _open_spot(zone, 0.8)
 	if nearest_player(spot, 14.0):
 		return
-	spawn_enemy(kind, spot)
+	var bug = spawn_enemy(kind, spot)
+	if bug.info.get("swarm", false):
+		# Colony bugs go about in threes.
+		for i in 2:
+			spawn_enemy(zone.bugs[0], spot + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)))
 
 
 ## Keeps every area stocked with things to break.

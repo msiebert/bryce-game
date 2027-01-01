@@ -419,6 +419,9 @@ static func minion(id: String, color: Color, size: float) -> Node3D:
 				m.blade(Transform3D(Basis(Vector3.UP, TAU * i / 7.0) * Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.95, 0)), 0.55, 0.2, 0.9, 0.4, 0.3, Color(0.2, 0.42, 0.12), Color(0.45, 0.68, 0.24), 5))
 		S.ball(body, Vector3(0.14, 0.46, 0.12), Color(1.0, 0.85, 0.4), Vector3(0, 0.56, -0.36), 0.6)
 		return root
+	if id in CRITTERS:
+		_critter(root, body, id, color)
+		return root
 	if id == "wasp":
 		body.scale *= 0.72
 		_stinger(root, body, "wasp", color, 0.8)
@@ -513,6 +516,223 @@ static func minion(id: String, color: Color, size: float) -> Node3D:
 	_eyes(head, Vector3(0, 0.05, -0.1), 0.15, eye, eye_color, glint)
 	_legs(root, body, id, 6, 0.36, 0.62, 0.48, dark, 0.045, 0.14)
 	return root
+
+
+# --- the bugs of each area ----------------------------------------------------
+
+const CRITTERS := ["bumble", "worker", "soldier", "hopper", "antlion", "strider", "boatman", "termite", "jaws", "hornworm", "stinkbug", "fly", "roach", "earwig", "jumper"]
+
+
+static func _critter(root: Node3D, body: Node3D, id: String, color: Color) -> void:
+	var dark := color.darkened(0.55)
+	var glint := color.lightened(0.5)
+	var eye_dark := Color(0.09, 0.07, 0.07)
+	var tail := _joint(root, body, "tails", Vector3(0, 0.5, -0.05))
+	var head := _joint(root, body, "heads", Vector3(0, 0.52, -0.36))
+	match id:
+		"bumble":
+			# A round bumblebee in a striped fur coat, dusted with pollen.
+			tail.position.y = 0.85
+			head.position = Vector3(0, 0.88, -0.48)
+			Sculpt.part(tail, "bumble_back", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return BLACK if fmod(at.z * 2.6 + 0.9, 1.0) < 0.42 else tint
+				m.egg(Vector3(0, 0, 0.26), Vector3(0.95, 0.9, 1.15), color, NONE, 0, 0.0, 0.1, 32, 5)
+				m.paint = Callable()
+				for i in 4:
+					# Bands of fur: gold, black, gold, black.
+					var wide := 0.95 - 0.12 * absf(i - 1.2)
+					m.fuzz(Vector3(0, 0, -0.14 + i * 0.25), Vector3(wide, wide * 0.95, 0.26), color.lightened(0.15) if i % 2 == 0 else BLACK.lightened(0.05), 62, 0.12)
+				m.fuzz(Vector3(0, 0, 0.62), Vector3(0.6, 0.6, 0.4), Color(0.98, 0.96, 0.9), 50, 0.14))
+			Sculpt.part(head, "bumble_head", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3.ZERO, Vector3(0.46, 0.44, 0.38), BLACK.lightened(0.06))
+				m.fuzz(Vector3(0, 0.08, -0.02), Vector3(0.4, 0.36, 0.34), color, 40, 0.09)
+				_feelers(m, Vector3(0, 0.16, -0.12), BLACK, 0.4, 0.024))
+			_eyes(head, Vector3(0, 0.03, -0.1), 0.17, Vector3(0.14, 0.24, 0.16), eye_dark, Color(1, 1, 1))
+			for side in [-1.0, 1.0]:
+				_wing(root, body, "bumble_a", Vector3(side * 0.12, 1.22, 0.0), 0.95, 0.42, side, 0.35)
+				_wing(root, body, "bumble_b", Vector3(side * 0.12, 1.2, 0.18), 0.62, 0.32, side, 0.75)
+				S.ball(body, Vector3(0.18, 0.24, 0.2), Color(1.0, 0.8, 0.15), Vector3(side * 0.3, 0.56, 0.18), 0.2)
+			_legs(root, body, id, 6, 0.62, 0.55, 0.45, BLACK.lightened(0.08), 0.055, 0.05)
+		"worker", "soldier", "termite", "jaws":
+			# Ants have a pinched waist; termites are pale and thick all the way.
+			var ant := id in ["worker", "soldier"]
+			var big := id in ["soldier", "jaws"]
+			Sculpt.part(tail, id + "_back", "chitin", Vector3.ZERO, func(m) -> void:
+				if ant:
+					m.egg(Vector3(0, 0.1, 0.48), Vector3(0.56, 0.52, 0.72), color, NONE, 4, 0.06, 0.12)
+					m.egg(Vector3(0, 0.03, 0.1), Vector3(0.14, 0.24, 0.13), dark)
+					m.tube([Vector3(0, 0.06, 0.82), Vector3(0, 0.02, 0.98)], 0.04, 0.002, dark, 6)
+				else:
+					m.egg(Vector3(0, 0.0, 0.34), Vector3(0.66, 0.54, 1.1), color.lightened(0.18), color.lightened(0.4), 7, 0.08, 0.15))
+			Sculpt.part(body, id + "_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.54, -0.1), Vector3(0.32, 0.34, 0.5) if ant else Vector3(0.44, 0.4, 0.44), color.darkened(0.12), NONE, 2))
+			var wide := 0.72 if big else 0.48
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.06, -0.06), Vector3(wide, 0.44 if not big else 0.54, 0.46 if not big else 0.66), color if ant else Color(0.72, 0.36, 0.12), NONE, 0, 0.0, -0.25)
+				var reach := 0.62 if id == "jaws" else (0.42 if big else 0.28)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * wide * 0.3, -0.05, -0.24), Vector3(side * wide * 0.52, -0.06, -0.24 - reach * 0.55), Vector3(side * 0.03, -0.06, -0.24 - reach)], 0.075 if big else 0.05, 0.008, dark.darkened(0.3), 8)
+					if big:
+						m.tube([Vector3(side * wide * 0.46, -0.06, -0.24 - reach * 0.5), Vector3(side * wide * 0.2, -0.06, -0.26 - reach * 0.55)], 0.035, 0.002, dark.darkened(0.3), 5)
+				_feelers(m, Vector3(0, 0.2, -0.16), dark, 0.55, 0.022))
+			_eyes(head, Vector3(0, 0.15, -0.2), wide * 0.41, Vector3(0.14, 0.17, 0.13) * (1.3 if big else 1.0), eye_dark, glint)
+			_legs(root, body, id, 6, 0.42, 0.68 if ant else 0.56, 0.52, dark, 0.045, 0.2)
+		"hopper":
+			# Sand hopper: a curled, shell-backed shrimp that jumps.
+			Sculpt.part(tail, "hopper_back", "chitin", Vector3.ZERO, func(m) -> void:
+				for i in 6:
+					var t := i / 5.0
+					m.egg(Vector3(0, 0.16 * sin(t * PI) - t * 0.22, -0.16 + t * 0.78), Vector3(0.5 - t * 0.2, 0.62 - t * 0.3, 0.32), color.darkened(0.12 * (i % 2)))
+				m.tube([Vector3(0, -0.2, 0.62), Vector3(0, -0.32, 0.8), Vector3(0, -0.38, 0.72)], 0.06, 0.01, dark, 6))
+			Sculpt.part(head, "hopper_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.0, 0.0), Vector3(0.4, 0.44, 0.36), color.lightened(0.1))
+				_feelers(m, Vector3(0, 0.08, -0.14), Color(0.9, 0.45, 0.3), 0.95, 0.02))
+			_eyes(head, Vector3(0, 0.08, -0.1), 0.16, Vector3(0.13, 0.13, 0.13), eye_dark, glint)
+			_legs(root, body, id, 8, 0.34, 0.5, 0.5, color.darkened(0.3), 0.04, 0.16)
+		"antlion":
+			# A bristly sand ambusher with sickle jaws.
+			Sculpt.part(tail, "antlion_back", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return tint.darkened(0.35) if sin(at.x * 16.0) * sin(at.z * 13.0) > 0.3 else tint
+				m.egg(Vector3(0, -0.02, 0.28), Vector3(0.98, 0.66, 1.15), color, color.lightened(0.2), 7, 0.0, 0.2, 32, 4)
+				m.paint = Callable()
+				m.fuzz(Vector3(0, 0, 0.28), Vector3(1.0, 0.66, 1.15), dark, 80, 0.16))
+			Sculpt.part(head, "antlion_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.06, -0.02), Vector3(0.5, 0.3, 0.5), color.darkened(0.25))
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.16, -0.06, -0.2), Vector3(side * 0.42, 0.0, -0.5), Vector3(side * 0.34, 0.04, -0.85), Vector3(side * 0.06, 0.04, -1.0)], 0.07, 0.006, Color(0.36, 0.16, 0.08), 8)
+					for k in 3:
+						var at := Vector3(side * (0.4 - k * 0.02), 0.0, -0.48 - k * 0.14)
+						m.tube([at, at + Vector3(-side * 0.14, 0, -0.03)], 0.028, 0.002, Color(0.36, 0.16, 0.08), 5))
+			_eyes(head, Vector3(0, 0.05, -0.12), 0.18, Vector3(0.11, 0.11, 0.11), eye_dark, Color(1.0, 0.5, 0.2))
+			_legs(root, body, id, 6, 0.32, 0.68, 0.5, dark, 0.055, 0.14)
+		"strider":
+			# Water strider: a slim hull on four very long oars.
+			tail.position.y = 0.72
+			head.position = Vector3(0, 0.74, -0.46)
+			Sculpt.part(tail, "strider_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.body([Vector3(0, 0, -0.45), Vector3(0, 0.03, -0.25), Vector3(0, 0.04, 0.25), Vector3(0, 0.0, 0.7), Vector3(0, 0, 0.85)],
+						[Vector2(0.06, 0.06), Vector2(0.18, 0.13), Vector2(0.2, 0.14), Vector2(0.1, 0.08), Vector2(0.01, 0.01)], color, Color(0.82, 0.9, 0.95), 5, 14))
+			Sculpt.part(head, "strider_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3.ZERO, Vector3(0.28, 0.24, 0.3), dark)
+				m.tube([Vector3(0, -0.06, -0.12), Vector3(0, -0.2, -0.26)], 0.035, 0.008, dark, 6)
+				_feelers(m, Vector3(0, 0.05, -0.1), dark, 0.5, 0.02))
+			_eyes(head, Vector3(0, 0.05, -0.05), 0.15, Vector3(0.13, 0.13, 0.13), Color(0.5, 0.1, 0.1), glint)
+			_legs(root, body, id, 4, 0.68, 1.35, 1.0, dark, 0.04, 0.42)
+			_legs(root, body, id + "_arm", 2, 0.66, 0.4, 0.55, dark, 0.04, 0.0)
+		"boatman":
+			# Water boatman: a glossy hull and two paddles.
+			Sculpt.part(tail, "boatman_back", "chitin", Vector3.ZERO, func(m) -> void:
+				_covers(m, Vector3(0, 0.02, 0.22), Vector3(0.82, 0.58, 1.25), color, func(at: Vector3, tint: Color) -> Color:
+					return tint.lightened(0.4) if sin(at.z * 26.0 + absf(at.x) * 9.0) > 0.55 else tint))
+			Sculpt.part(head, "boatman_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.0, 0.04), Vector3(0.66, 0.4, 0.34), color.lightened(0.25)))
+			_eyes(head, Vector3(0, 0.04, -0.02), 0.26, Vector3(0.2, 0.24, 0.18), Color(0.55, 0.08, 0.06), glint)
+			_legs(root, body, id, 4, 0.34, 0.5, 0.42, dark, 0.05, 0.1)
+			for side in [-1.0, 1.0]:
+				var oar := _joint(root, body, "legs", Vector3(side * 0.3, 0.38, 0.1))
+				Sculpt.part(oar, "boatman_oar_%d" % side, "chitin", Vector3.ZERO, func(m) -> void:
+					m.tube([Vector3.ZERO, Vector3(side * 0.55, 0.16, -0.05), Vector3(side * 1.05, -0.12, 0.3)], 0.065, 0.05, dark, 8)
+					m.body([Vector3(side * 0.95, -0.08, 0.22), Vector3(side * 1.2, -0.18, 0.42), Vector3(side * 1.38, -0.24, 0.6)], [Vector2(0.05, 0.03), Vector2(0.14, 0.03), Vector2(0.02, 0.01)], color.lightened(0.3), NONE, 0, 10))
+		"hornworm":
+			# Tomato hornworm: a fat green caterpillar with a horn on its tail.
+			tail.position = Vector3(0, 0.44, -0.1)
+			head.position = Vector3(0, 0.56, -0.62)
+			for i in 6:
+				# Each bump sits on its own hinge, so it ripples as it crawls.
+				var at := Vector3(0, -0.02 + 0.07 * sin(i * 1.3), -0.3 + i * 0.3)
+				var wide := 0.66 - 0.05 * absf(i - 2.0)
+				Sculpt.part(tail, "hornworm_%d" % i, "chitin", at, func(m) -> void:
+					m.paint = func(spot: Vector3, tint: Color) -> Color:
+						return Color(0.95, 0.98, 0.8) if absf(absf(spot.x) - wide * 0.38 + spot.y * 0.5 - spot.z * 0.5) < 0.05 and spot.y > -0.12 else tint
+					m.egg(Vector3.ZERO, Vector3(wide, wide * 0.98, 0.5), color.darkened(0.08 * (i % 2)), color.lightened(0.3), 0, 0.0, 0.0, 28, 4)
+					m.paint = Callable()
+					for side in [-1.0, 1.0]:
+						m.egg(Vector3(side * wide * 0.47, -0.04, 0.05), Vector3(0.06, 0.1, 0.1), Color(0.85, 0.2, 0.15))
+						m.egg(Vector3(side * wide * 0.28, -wide * 0.48, 0), Vector3(0.17, 0.2, 0.18), color.darkened(0.25))
+					if i == 5:
+						m.tube([Vector3(0, 0.16, 0.12), Vector3(0, 0.48, 0.28), Vector3(0, 0.62, 0.5)], 0.09, 0.008, Color(0.85, 0.2, 0.15), 8))
+			Sculpt.part(head, "hornworm_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3.ZERO, Vector3(0.5, 0.52, 0.42), color.lightened(0.12), color.lightened(0.4))
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.1, -0.16, -0.16), Vector3(side * 0.02, -0.22, -0.24)], 0.05, 0.01, dark, 6))
+			_eyes(head, Vector3(0, 0.06, -0.13), 0.15, Vector3(0.15, 0.19, 0.13), eye_dark, Color(1, 1, 1))
+		"stinkbug":
+			# A walking shield with a cloud brewing underneath.
+			Sculpt.part(tail, "stinkbug_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.body([Vector3(0, 0.02, -0.32), Vector3(0, 0.06, -0.12), Vector3(0, 0.1, 0.12), Vector3(0, 0.04, 0.55), Vector3(0, -0.02, 0.82)],
+						[Vector2(0.28, 0.12), Vector2(0.66, 0.22), Vector2(0.56, 0.26), Vector2(0.34, 0.17), Vector2(0.06, 0.05)], color, color.lightened(0.35), 0, 22)
+				m.body([Vector3(0, 0.27, -0.06), Vector3(0, 0.34, 0.14), Vector3(0, 0.2, 0.55)], [Vector2(0.34, 0.05), Vector2(0.24, 0.06), Vector2(0.03, 0.02)], color.darkened(0.3), NONE, 0, 14)
+				for side in [-1.0, 1.0]:
+					for k in 4:
+						m.egg(Vector3(side * (0.56 - k * 0.09), 0.05, 0.05 + k * 0.17), Vector3(0.1, 0.1, 0.1), Color(1.0, 0.62, 0.15)))
+			Sculpt.part(head, "stinkbug_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.0, 0.0), Vector3(0.36, 0.26, 0.4), color.darkened(0.15))
+				_feelers(m, Vector3(0, 0.06, -0.14), dark, 0.6, 0.022))
+			_eyes(head, Vector3(0, 0.06, -0.02), 0.17, Vector3(0.11, 0.12, 0.11), Color(0.6, 0.12, 0.08), glint)
+			_legs(root, body, id, 6, 0.4, 0.72, 0.56, dark, 0.045, 0.1)
+		"fly":
+			# Housefly: mostly eyes.
+			tail.position.y = 0.72
+			head.position = Vector3(0, 0.78, -0.42)
+			Sculpt.part(tail, "fly_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.04, 0.36), Vector3(0.56, 0.5, 0.74), color.lightened(0.12), Color(0.85, 0.8, 0.65), 4)
+				m.egg(Vector3(0, 0.05, -0.08), Vector3(0.58, 0.56, 0.58), color)
+				m.fuzz(Vector3(0, 0.05, 0.1), Vector3(0.58, 0.54, 0.9), BLACK, 46, 0.15))
+			Sculpt.part(head, "fly_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3.ZERO, Vector3(0.42, 0.42, 0.28), Color(0.75, 0.72, 0.66))
+				m.tube([Vector3(0, -0.14, -0.1), Vector3(0, -0.34, -0.16), Vector3(0, -0.38, -0.18)], 0.05, 0.085, dark, 8))
+			_eyes(head, Vector3(0, 0.05, -0.04), 0.19, Vector3(0.28, 0.38, 0.28), Color(0.72, 0.1, 0.08), Color(1.0, 0.55, 0.4))
+			for side in [-1.0, 1.0]:
+				_wing(root, body, "fly", Vector3(side * 0.14, 0.98, 0.02), 1.0, 0.44, side, 0.75)
+			_legs(root, body, id, 6, 0.55, 0.55, 0.5, BLACK.lightened(0.05), 0.045, 0.05)
+		"roach":
+			# Long feelers, flat glossy back, spiny legs.
+			Sculpt.part(tail, "roach_back", "chitin", Vector3.ZERO, func(m) -> void:
+				_covers(m, Vector3(0, -0.06, 0.34), Vector3(0.86, 0.42, 1.5), color)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.12, -0.08, 1.02), Vector3(side * 0.24, -0.04, 1.28)], 0.04, 0.006, dark, 6)
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return dark if Vector2(absf(at.x) - 0.14, at.z + 0.28).length() < 0.11 else tint
+				m.egg(Vector3(0, 0.0, -0.28), Vector3(0.78, 0.34, 0.5), color.lightened(0.35), NONE, 0, 0.0, 0.0, 32, 4)
+				m.paint = Callable())
+			head.position = Vector3(0, 0.42, -0.56)
+			Sculpt.part(head, "roach_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3.ZERO, Vector3(0.34, 0.32, 0.24), dark)
+				_feelers(m, Vector3(0, 0.06, -0.06), color, 1.25, 0.022))
+			_eyes(head, Vector3(0, 0.04, -0.05), 0.13, Vector3(0.11, 0.15, 0.1), eye_dark, glint)
+			_legs(root, body, id, 6, 0.36, 0.78, 0.66, color.darkened(0.25), 0.055, 0.14)
+		"earwig":
+			# Long and low, with pincers at the back.
+			Sculpt.part(tail, "earwig_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.body([Vector3(0, -0.06, -0.2), Vector3(0, -0.02, 0.05), Vector3(0, 0.0, 0.6), Vector3(0, 0.05, 1.0), Vector3(0, 0.08, 1.1)],
+						[Vector2(0.2, 0.15), Vector2(0.27, 0.19), Vector2(0.3, 0.2), Vector2(0.22, 0.15), Vector2(0.06, 0.05)], color, NONE, 8, 16)
+				m.egg(Vector3(0, 0.1, 0.06), Vector3(0.5, 0.2, 0.44), color.lightened(0.35))
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.1, 0.08, 1.05), Vector3(side * 0.34, 0.14, 1.32), Vector3(side * 0.26, 0.22, 1.62), Vector3(side * 0.03, 0.26, 1.74)], 0.075, 0.01, Color(0.75, 0.35, 0.12), 8))
+			Sculpt.part(head, "earwig_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.06, 0.02), Vector3(0.38, 0.3, 0.38), color.darkened(0.2))
+				_feelers(m, Vector3(0, 0.02, -0.12), color, 0.8, 0.022))
+			_eyes(head, Vector3(0, 0.0, -0.06), 0.16, Vector3(0.11, 0.12, 0.11), eye_dark, glint)
+			_legs(root, body, id, 6, 0.38, 0.6, 0.5, color.lightened(0.15), 0.045, 0.12)
+		"jumper":
+			# Jumping spider: huge front eyes, stout furry legs.
+			head.position = Vector3(0, 0.52, -0.3)
+			Sculpt.part(tail, "jumper_back", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return Color(0.95, 0.9, 0.8) if absf(at.x) < 0.1 and fmod(at.z * 4.0 + 1.0, 1.0) < 0.5 and at.y > 0.0 else tint
+				m.egg(Vector3(0, 0.0, 0.44), Vector3(0.72, 0.62, 0.84), color, NONE, 0, 0.0, 0.15, 28, 4)
+				m.paint = Callable()
+				m.fuzz(Vector3(0, 0, 0.44), Vector3(0.72, 0.62, 0.84), color.lightened(0.2), 80, 0.1))
+			Sculpt.part(head, "jumper_head", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.02, 0.08), Vector3(0.68, 0.56, 0.62), color.darkened(0.2))
+				m.fuzz(Vector3(0, 0.08, 0.1), Vector3(0.66, 0.5, 0.58), color.lightened(0.25), 50, 0.09)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.1, -0.16, -0.18), Vector3(side * 0.11, -0.34, -0.24)], 0.08, 0.03, Color(0.2, 0.75, 0.6), 8))
+			_eyes(head, Vector3(0, 0.06, -0.2), 0.13, Vector3(0.24, 0.25, 0.16), BLACK, Color(0.6, 1.0, 0.9))
+			_eyes(head, Vector3(0, 0.12, -0.1), 0.29, Vector3(0.12, 0.12, 0.12), BLACK, Color(0.6, 1.0, 0.9))
+			_legs(root, body, id, 8, 0.38, 0.66, 0.68, color.darkened(0.3), 0.075, 0.2)
 
 
 # --- bosses ----------------------------------------------------------------------

@@ -67,6 +67,21 @@ Boss ratings, out of 10. Boss health should also scale with the number of player
 | The Big Dog | 9 | 7 | 7 |
 | The Lawnmower | 10 | 4 | 9 |
 
+## Bugs of each area
+
+Three out of four bugs in an area are its own; the rest belong to the coming boss. The waves are the boss's bugs.
+
+| Area | Common | Tougher | What they do |
+|---|---|---|---|
+| Flower Bed | Aphid | Bumblebee | Bumblebees leave you alone until hit |
+| Ant Hill | Worker ant | Soldier ant | Go about in groups; hurt one and the others come |
+| Sandbox | Sand hopper | Antlion | Hoppers pounce; antlions wait buried, then burst out |
+| Pond | Water strider | Water boatman | Cross the water |
+| Woodpile | Termite | Termite soldier | Go about in groups, like the ants |
+| Vegetable Patch | Aphid, tomato hornworm | Stinkbug | Hornworms are slow and sturdy; stinkbugs burst into a stinging cloud |
+| Picnic Table | Housefly | Cockroach | Fast, and the flies reach the table top |
+| Potting Corner | Earwig | Jumping spider | Spiders pounce from a distance |
+
 ## Minions (draft)
 
 Defeating minions in the gathering phase gives experience and loot.

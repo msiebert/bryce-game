@@ -7,6 +7,7 @@ const Fx = preload("res://scripts/fx.gd")
 const Motion = preload("res://scripts/motion.gd")
 const Props = preload("res://scripts/props.gd")
 const Gear = preload("res://scripts/gear.gd")
+const Zone = preload("res://scripts/zone.gd")
 
 var game: Node
 var id := "aphid"
@@ -34,6 +35,10 @@ var _naps := 0
 var _napped := 0.0
 var _nap_for := 1
 var hides := ""  # a weapon part inside, like "maul 2"
+var roused := 0.0  # seconds left of chasing from further off
+var _leap_wait := 1.5
+var _leap := Vector3.ZERO
+var _buried := false
 var _mark_ring: Node3D
 
 
@@ -56,6 +61,7 @@ func setup(p_game: Node, p_id: String) -> void:
 	Models.S.fade_far(model, 75.0)
 	motion = Motion.new(model)
 	age = randf() * 10.0
+	_buried = info.get("ambush", false)
 
 
 ## How wide and tall the solid part of the body is.
@@ -96,13 +102,44 @@ func _physics_process(delta: float) -> void:
 		motion.step(delta, 0.0, false, 0.0, 0.4 if flying else 0.0, true)
 		return
 	bite_timer -= delta
-	var target: Node3D = game.nearest_player(position, 40.0 if wave > 0 else 12.0)
+	roused -= delta
+	_leap_wait -= delta
+	var sight := 40.0 if wave > 0 or roused > 0.0 else (0.0 if info.get("calm", false) else 12.0)
+	var target: Node3D = game.nearest_player(position, sight)
+	if _buried:
+		# Only its jaws show until somebody comes close.
+		motion.step(delta, 0.0)
+		model.position.y = -0.62 * radius / 0.55
+		if not target or target.position.distance_to(position) > 6.0:
+			return
+		_buried = false
+		_leap_wait = 0.0
+		Fx.burst(get_parent(), position + Vector3(0, 0.3, 0), Color(0.95, 0.82, 0.55), 12, 2.5)
+		game.sfx.play("dig")
+	if _leap != Vector3.ZERO:
+		position += _leap * delta
+		_clamp_to_yard()
+		_settle(delta, Vector3.ZERO)
+		motion.step(delta, 0.0, fall != 0.0, fall)
+		if fall == 0.0:
+			_leap = Vector3.ZERO
+			bite_timer = minf(bite_timer, 0.15)
+		return
 	var speed: float = (1.0 + info.speed * 0.4) * (0.45 if slow_time > 0.0 else 1.0)
 	var direction := Vector3.ZERO
 	if target and info.get("flees", false):
 		direction = Vector3(position.x - target.position.x, 0, position.z - target.position.z).normalized()
 	elif target:
 		var offset := Vector3(target.position.x - position.x, 0, target.position.z - position.z)
+		if info.get("leaps", false) and _leap_wait <= 0.0 and offset.length() > 3.0 and offset.length() < 8.0 and fall == 0.0:
+			# Pounces, landing just short of the target.
+			_leap_wait = randf_range(2.2, 3.6)
+			fall = 9.0
+			_leap = offset.normalized() * (offset.length() - 1.2) / (2.0 * fall / 24.0)
+			rotation.y = atan2(-offset.x, -offset.z)
+			motion.leap()
+			position.y += 0.01
+			return
 		if offset.length() > radius + 0.9:
 			direction = offset.normalized()
 		elif bite_timer <= 0.0 and absf(target.position.y - position.y) < 2.6:
@@ -126,7 +163,7 @@ func _physics_process(delta: float) -> void:
 
 ## Walks round tall things and hops over low ones.
 func _settle(delta: float, direction: Vector3) -> void:
-	var clear: Vector3 = game.yard.push_out(position, radius, flying)
+	var clear: Vector3 = game.yard.push_out(position, radius, flying or info.get("swims", false))
 	position.x = clear.x
 	position.z = clear.z
 	if flying:
@@ -183,6 +220,7 @@ func take_hit(amount: float, attacker: Node, combo := false) -> void:
 	var dealt := minf(hp, amount * vulnerability())
 	hp -= dealt
 	hitters[attacker] = true
+	rouse()
 	if not info.has("shape"):  # smashing pots is not a score
 		attacker.dealt_damage(self, dealt, combo)
 	Fx.text(get_parent(), position, str(int(round(dealt))), Color(1.0, 0.85, 0.2) if combo else Color.WHITE, 96 if combo else 56)
@@ -199,6 +237,8 @@ func _die(attacker: Node) -> void:
 		_shatter()
 	else:
 		_tumble()
+	if info.get("gas", false):
+		_gas()
 	game.enemy_died(self, attacker)
 	queue_free()
 
@@ -227,6 +267,42 @@ func _shatter() -> void:
 			bit.rotation = spin * t, 0.0, 1.0, 0.5)
 		tween.tween_property(bit, "scale", Vector3.ONE * 0.01, 0.35).set_delay(0.3)
 		tween.tween_callback(bit.queue_free)
+
+
+## A hurt bug fights back, and a colony bug calls the rest.
+func rouse() -> void:
+	_buried = false
+	if info.get("static", false) or is_boss:
+		return
+	var first := roused <= 0.0
+	roused = 9.0
+	if first and info.get("swarm", false):
+		for e in game.enemies:
+			if e != self and e.info.get("swarm", false) and e.position.distance_to(position) < 11.0:
+				e.roused = 9.0
+
+
+## A cloud that stings anyone who stays in it. Jumping doesn't help.
+func _gas() -> void:
+	var cloud := Zone.new()
+	cloud.radius = 3.4
+	cloud.life = 3.2
+	cloud.interval = 0.6
+	cloud.position = Vector3(position.x, game.yard.ground(position), position.z)
+	get_parent().add_child(cloud)
+	var green := Color(0.65, 0.85, 0.2)
+	Fx.hoop(cloud, Vector3.ZERO, cloud.radius, Color(green, 0.9), 0.15)
+	for i in 12:
+		var a := randf() * TAU
+		var r := sqrt(randf()) * cloud.radius * 0.8
+		Models.S.ball(cloud, Vector3.ONE * randf_range(0.7, 1.5), Color(green, 0.35), Vector3(cos(a) * r, randf_range(0.4, 1.6), sin(a) * r))
+	var hurt: float = info.damage * 2.0 * Data.DIFFICULTY[game.difficulty].damage
+	var world := game
+	cloud.on_tick = func(area: Node) -> void:
+		for p in world.standing_players():
+			if area.covers(p.position) and p.position.y < area.position.y + 3.0:
+				p.take_damage(hurt, area.position, "gas", null)
+	game.sfx.play("spray")
 
 
 ## The body flips over and shrinks away after the bug itself is gone.
