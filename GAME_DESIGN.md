@@ -269,7 +269,7 @@ Suggestion, not yet decided: shift the split gradually as HP drops, instead of s
 A flying support that attacks from the air and helps the team, rather than healing or tanking.
 
 - **Basic attack:** a quick bolt of light from the air.
-- **Glow Mark** (locked): tags an enemy so it takes 50% more damage from the whole team. Marked enemies show a yellow target.
+- **Glow Mark** (locked): tags an enemy so it takes 50% more damage from the whole team. Marked enemies light up with a beam the whole team can see through anything, and an arrow points to them.
 - **Lantern Trail** (locked): dashes through the air, leaving a glowing path that speeds up allies who touch it.
 - **Flash Nova** (ultimate): a burst of light that stuns nearby enemies and briefly makes the team's attacks hit harder.
 - **Flying:** dodges ground attacks but is weak to anti-air attacks.
@@ -367,6 +367,7 @@ Choices made while building, where the notes above left something open. Any of t
 - The gathering phase is 6 minutes by default. The title screen offers 1, 5, 6 or 7.
 - The title screen also offers Easy, Medium and Hard. Medium is the default.
 - Two players can pick the same bug.
+- Each player picks first or third person on the select screen, and can change it in the pause menu. First person still shows rolling up and being down from outside.
 - Controls are listed in the [README](README.md).
 - Shared moves: **Pebble Toss** (ranged hit), **Second Wind** (self heal), **Quick Legs** (speed burst).
 - Each bug's ultimate is locked.
@@ -426,7 +427,7 @@ Choices made while building, where the notes above left something open. Any of t
 **Polish**
 
 - All art, sounds and music are made in code.
-- Each season has its own looping track: spring is flute and pizzicato, summer steel pan and guitar, autumn a skeleton dance with a theremin, winter celesta and sleigh bells. Drums and low strings join in at camps and bosses, and the music dips under sound effects.
+- Each season has its own looping track: spring is flute and pizzicato, summer steel pan and guitar, autumn a monster party with rattling bones, winter a slow jazz waltz while gathering and Carol of the Bells for the boss. Drums and low strings join in at camps and bosses, and the music dips under sound effects.
 - Voice lines are subtitles with a chirp, three per bug. There are no recorded voices.
 - "Moth" became **Moth to a Flame**, given to whoever was downed most.
 

@@ -241,6 +241,9 @@ func _build_split_screen() -> void:
 		var camera := Camera3D.new()
 		camera.fov = 68.0
 		camera.cull_mask &= ~(1 << (10 + i))
+		for other in count:
+			if other != i:
+				camera.cull_mask &= ~(1 << (14 + other))  # their first-person legs
 		viewport.add_child(camera)
 		camera.current = true
 		players[i].camera = camera
@@ -489,6 +492,10 @@ func threat() -> float:
 ## Places the HUD points to: {at, name, color}.
 func goals() -> Array:
 	var list := []
+	# A Firefly's beacon points everyone to its target.
+	for e in enemies:
+		if is_instance_valid(e) and e.beacon and e.mark_time > 0.0 and e.alive():
+			list.append({"at": e.position, "name": "Marked!", "color": e.MARKED})
 	if state != "prep":
 		return list
 	if is_instance_valid(camps.guardian):

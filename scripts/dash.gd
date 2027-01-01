@@ -37,6 +37,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not is_instance_valid(player):
 		return
+	if player.paws:
+		_draw_sight()
 	_draw_health()
 	_draw_stats()
 	_draw_ultimate()
@@ -46,6 +48,17 @@ func _draw() -> void:
 	_draw_weapon()
 	_draw_area()
 	_draw_goals()
+
+
+## First person only: a small crosshair, and a red arc towards whatever just hit.
+func _draw_sight() -> void:
+	var middle := size / 2.0
+	draw_circle(middle, 4.5, Color(UI.INK, 0.7), true, -1.0, true)
+	draw_circle(middle, 2.8, Color.WHITE, true, -1.0, true)
+	if player.hurt_age < 0.9:
+		var off: Vector3 = (player.hurt_from - player.position).rotated(Vector3.UP, -player.yaw)
+		var a := atan2(off.z, off.x)
+		draw_arc(middle, 120, a - 0.35, a + 0.35, 24, Color(1.0, 0.2, 0.12, 1.0 - player.hurt_age / 0.9), 12.0, true)
 
 
 # --- left: who you are and how you're doing ---

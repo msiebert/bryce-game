@@ -38,6 +38,7 @@ Press A on a controller (or Enter on the keyboard) to join.
 | Climb ivy | Walk into it, A to spring off | Walk into it, Space |
 | Revive (hold) / hop on the Roly-Poly | A | E |
 | Pause | Start | Esc |
+| First or third person (character select) | X | J |
 
 One player can use the keyboard.
 
@@ -67,7 +68,7 @@ godot --headless --path . --script res://tools/make_sounds.gd
 
 ## Music
 
-Each season has a track in two layers, calm and battle, written out in `tools/score.gd` and played by the instruments in `tools/band.gd`. After changing one, remake it:
+Each season has a track (winter has two) in two layers, calm and battle, written out in `tools/score.gd` and played by the instruments in `tools/band.gd`. After changing one, remake it:
 
 ```
 godot --headless --path . --script res://tools/make_music.gd -- spring

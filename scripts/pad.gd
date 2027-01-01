@@ -9,6 +9,7 @@ var move := Vector2.ZERO
 var look := Vector2.ZERO
 var sensitivity := 1.0
 var invert_y := false
+var first_person := false
 var vibration := true
 var scripted := {}
 var scripted_move := Vector2.ZERO

@@ -99,6 +99,7 @@ func _draw_card(i: int, at: Vector2) -> void:
 	if _cards.size() > i and _cards[i].has("stage"):
 		draw_texture_rect(_cards[i].stage.view.get_texture(), Rect2(at + Vector2(0, 8), MODEL), false)
 
+	_draw_view(i, at)
 	_write(info.name.to_upper(), Vector2(middle, at.y + 302), 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, CARD.x - 20)
 	var wide := _wide(role.name, 20)
 	_icon(ROLE_ICONS[info.role], Vector2(middle - wide / 2.0 - 4, at.y + 324), 20, role.color)
@@ -112,6 +113,24 @@ func _draw_card(i: int, at: Vector2) -> void:
 		_draw_moves(i, at, "PICK AN EXTRA MOVE", Data.SHARED, pick.shared, true)
 	else:
 		_draw_moves(i, at, "", info.abilities, pick.look, false)
+
+
+## Which way this player sees the yard, in the card's top corner.
+func _draw_view(i: int, at: Vector2) -> void:
+	var pad = menus.game.pads[i]
+	var box := Vector2(56, 28)
+	var left := at.x + CARD.x - 2 * box.x - 30
+	_key(pad.label("basic"), Vector2(left - 20, at.y + 29))
+	for n in 2:
+		var on: bool = pad.first_person == (n == 0)
+		var spot := Vector2(left + n * (box.x + 5), at.y + 15)
+		_slab(spot, box, UI.ACCENT if on else READY * Color(1, 1, 1, 0.6))
+		var word: String = ["1ST", "3RD"][n]
+		if on:
+			draw_string(UI.HUD_FONT, spot + Vector2(0, 21), word, HORIZONTAL_ALIGNMENT_CENTER, box.x + box.y * SLANT, 19, UI.INK)
+		else:
+			_write(word, spot + Vector2((box.x + box.y * SLANT) / 2.0, 21), 19, UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER, box.x)
+	_write("PERSON", Vector2(left + box.x + 8, at.y + 60), 14, UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER, 2 * box.x)
 
 
 ## Ten little blocks per stat, so bugs are easy to compare at a glance.

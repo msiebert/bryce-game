@@ -87,7 +87,7 @@ const BUGS := {
 	"firefly": {"name": "Firefly", "role": "support", "health": 3.0, "speed": 6.0, "damage": 5.0, "help": 8.0,
 		"basic": "Light bolt", "reach": 12.0, "ranged": true, "flying": true, "line_when": "first", "lines": ["Found you!", "Lighting you up!", "Nowhere to hide!"],
 		"abilities": [
-			{"name": "Glow Mark", "kind": "mark", "cd": 8.0, "reach": 20.0, "dur": 7.0, "desc": "For 7 seconds the whole team does 50% more damage to it."},
+			{"name": "Glow Mark", "kind": "mark", "cd": 8.0, "reach": 20.0, "dur": 7.0, "desc": "Lights a beacon on an enemy for 7 seconds. Everyone does 50% more damage to it."},
 			{"name": "Lantern Trail", "kind": "trail", "cd": 9.0, "dash": 12.0, "desc": "Dash, leaving a speed path."},
 			{"name": "Flash Nova", "kind": "nova", "cd": 40.0, "radius": 10.0, "dmg": 40.0, "stun": 2.5, "dur": 6.0, "desc": "Stun enemies and boost the team."},
 		]},

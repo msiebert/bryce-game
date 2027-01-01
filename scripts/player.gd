@@ -22,6 +22,8 @@ const GRAVITY := 27.0
 const AIR_SAFE := 0.7  # this high up, attacks along the ground miss
 
 const CAMERA_DISTANCE := 9.5
+const EYES := 1.7  # how high a bug sees from in first person
+const Paws = preload("res://scripts/paws.gd")
 const MAX_LEVEL := 8
 
 var game: Node
@@ -73,6 +75,9 @@ var picked := {}  # when each stat (or "powerup") was last picked up, for the HU
 
 var yaw := 0.0
 var pitch := -0.42
+var paws: Paws  # its own legs, while in first person
+var hurt_from := Vector3.ZERO
+var hurt_age := 99.0
 var facing := 0.0
 var age := 0.0
 var swing_time := 0.0
@@ -314,7 +319,29 @@ func add_charge(amount: float) -> void:
 func _look(delta: float) -> void:
 	yaw -= pad.look.x * 2.8 * pad.sensitivity * delta
 	var vertical: float = pad.look.y * (-1.0 if pad.invert_y else 1.0)
-	pitch = clampf(pitch - vertical * 1.8 * pad.sensitivity * delta, -1.0, -0.12)
+	pitch -= vertical * 1.8 * pad.sensitivity * delta
+	pitch = clampf(pitch, -1.25, 1.1) if in_first_person() else clampf(pitch, -1.0, -0.12)
+
+
+## Rolling up or being down is shown from outside, so you can see what goes on.
+func in_first_person() -> bool:
+	return pad.first_person and not downed and ball_time <= 0.0
+
+
+## Swaps between the two views when the player, or a move, asks for it.
+func _change_view(first: bool) -> void:
+	# Its own body goes on the layer its camera skips, and still has a shadow.
+	for mesh in model.find_children("*", "GeometryInstance3D", true, false):
+		mesh.layers = 1 << (10 + index) if first else 1
+	if first:
+		paws = Paws.new()
+		camera.add_child(paws)
+		paws.setup(self)
+		camera.near = 0.08
+	else:
+		paws.queue_free()
+		paws = null
+	pitch = -0.1 if first else -0.42
 
 
 func _actions(delta: float, wish: Vector3) -> void:
@@ -610,7 +637,10 @@ func dash(data: Dictionary) -> void:
 
 func _move(delta: float, wish: Vector3) -> void:
 	var going := wish * move_speed()
-	if wish.length() > 0.15:
+	if in_first_person():
+		if dash_data.is_empty() and flurry <= 0 and climbing.is_empty():
+			facing = lerp_angle(facing, yaw, minf(1.0, delta * 20.0))
+	elif wish.length() > 0.15:
 		facing = lerp_angle(facing, atan2(-wish.x, -wish.z), minf(1.0, delta * 14.0))
 	if ball_time > 0.0:
 		going = _ball(delta, wish)
@@ -699,6 +729,23 @@ func _animate(delta: float, wish: Vector3) -> void:
 func _update_camera(delta: float) -> void:
 	if not camera:
 		return
+	hurt_age += delta
+	var first := in_first_person()
+	if first != (paws != null):
+		_change_view(first)
+		if first:
+			snap_camera()
+	if weapon_model:
+		for mesh in weapon_model.find_children("*", "GeometryInstance3D", true, false):
+			mesh.layers = 1 << (10 + index) if first else 1
+	if first:
+		var eyes := _eyes()
+		# Hops and steps are eased a little; going along is not.
+		camera.position = Vector3(eyes.x, lerpf(camera.position.y, eyes.y, minf(1.0, delta * 22.0)), eyes.z)
+		camera.rotation = Vector3(pitch, yaw, 0)
+		camera.fov = 80.0 + sin(fov_kick * PI) * 10.0
+		paws.step(delta, clampf(Vector2(velocity.x, velocity.z).length() / 6.0, 0.0, 1.0) if grounded else 0.0)
+		return
 	var back := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 1)
 	var distance := CAMERA_DISTANCE * (1.6 if game.boss else (1.35 if game.events.kind == "giant" or game.near_camp(self) else 1.0))
 	var pivot := position + Vector3(0, 2.0, 0)
@@ -717,8 +764,16 @@ func _update_camera(delta: float) -> void:
 		camera.look_at(aim)
 
 
+func _eyes() -> Vector3:
+	return position + Vector3(0, EYES * motion.size.y, 0) + camera_forward() * 0.35
+
+
 func snap_camera() -> void:
-	if camera:
+	if camera and pad.first_person:
+		camera.position = _eyes()
+		camera.rotation = Vector3(pitch, yaw, 0)
+		camera.reset_physics_interpolation()
+	elif camera:
 		camera.position = position + Vector3(0, 6, 10).rotated(Vector3.UP, yaw)
 		camera.look_at(position + Vector3(0, 2, 0))
 		camera.reset_physics_interpolation()
@@ -771,6 +826,8 @@ func take_damage(amount: float, from: Vector3, kind: String, attacker: Node) -> 
 	invulnerable = 0.6 if from_boss else 0.25
 	Gear.on_hurt(self, attacker)
 	motion.flinch()
+	hurt_from = from
+	hurt_age = 0.0
 	game.sfx.play("hurt")
 	pad.rumble(0.4, 0.15)
 	Fx.text(get_parent(), position, "-%d" % int(amount), Color(1.0, 0.35, 0.3), 56)

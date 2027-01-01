@@ -50,6 +50,7 @@ func _run() -> void:
 		await frames(2)
 		_sounds()
 		await _music()
+		await _views()
 		await _menus()
 		await _rules()
 	check(game.sfx.missing.is_empty(), "sounds that do not exist: %s" % [game.sfx.missing.keys()])
@@ -242,6 +243,46 @@ func _seasons() -> void:
 	game.next_boss = ""
 
 
+## First person is picked on the select screen and can be changed when paused.
+func _views() -> void:
+	game.to_select(false)
+	await frames(2)
+	await _tap(0, "basic")
+	check(game.pads[0].first_person and not game.pads[1].first_person, "each player picks their own view")
+	game.start_match([{"bug": "mantis", "shared": 0}, {"bug": "rhino", "shared": 0}])
+	for e in game.enemies.duplicate():
+		e.queue_free()
+	game.enemies.clear()
+	game.ambient_timer = 999.0
+	game.wave_timer = 999.0
+	var p = game.players[0]
+	var other = game.players[1]
+	await frames(5)
+	check(p.paws != null and other.paws == null, "first person shows your own legs")
+	check(p.camera.position.distance_to(p.position) < 2.5 and other.camera.position.distance_to(other.position) > 5.0, "the camera sits at the eyes")
+	var body: Node = p.model.find_children("*", "GeometryInstance3D", true, false)[0]
+	check(p.camera.cull_mask & body.layers == 0 and other.camera.cull_mask & body.layers != 0, "only others see your body")
+	var leg: Node = p.paws.find_children("*", "GeometryInstance3D", true, false)[0]
+	check(p.camera.cull_mask & leg.layers != 0 and other.camera.cull_mask & leg.layers == 0, "only you see your legs")
+	p.yaw = 1.0
+	game.pads[0].scripted_move = Vector2(1, 0)
+	await frames(40)
+	check(absf(angle_difference(p.facing, 1.0)) < 0.1, "a bug sidesteps in first person")
+	game.pads[0].scripted_move = Vector2.ZERO
+	p.invulnerable = 0.0
+	p.take_damage(99999.0, p.position, "air", null)
+	await frames(3)
+	check(p.downed and p.paws == null, "being down is shown from outside")
+	p.revive(1.0)
+	await frames(3)
+	check(p.paws != null, "and back to first person after")
+	game.pads[0].first_person = false
+	await frames(3)
+	check(p.paws == null and body.layers == 1, "back to third person")
+	game.to_title()
+	await frames(2)
+
+
 ## Every season has both layers of its music, in step, going round for ever.
 func _music() -> void:
 	for boss in Data.BOSSES:
@@ -256,9 +297,10 @@ func _music() -> void:
 	game.next_boss = "winter"
 	game.start_match([{"bug": "mantis", "shared": 0}])
 	await create_timer(1.5).timeout
-	check(game.music.season == "winter" and game.music.battle == 0.0, "winter's calm music plays")
+	check(game.music.season == "snowfall" and game.music.battle == 0.0, "winter starts with its calm waltz")
 	game.start_boss()
 	await create_timer(1.5).timeout
+	check(game.music.season == "winter", "the bells ring for the winter boss")
 	check(game.music.battle > 0.5, "the battle layer comes in for the boss")
 	game.next_boss = ""
 	game.to_title()
@@ -351,6 +393,10 @@ func _camps() -> void:
 	await frames(2)
 	target.take_hit(100.0, game.players[1])
 	check(is_equal_approx(target.hp, 9749.0), "a marked enemy takes 50% more from a friend")
+	check(target._beam != null and game.goals().any(func(goal: Dictionary) -> bool: return goal.name == "Marked!"), "a marked enemy is a beacon for everyone")
+	target.mark_time = 0.01
+	await frames(5)
+	check(target._mark_ring == null and not target.beacon, "the beacon goes out again")
 	game.next_boss = ""
 
 

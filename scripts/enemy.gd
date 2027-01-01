@@ -45,6 +45,9 @@ var _leap_wait := 1.5
 var _leap := Vector3.ZERO
 var _buried := false
 var _mark_ring: Node3D
+var beacon := false  # a Firefly's mark: lit up for the whole yard to see
+var _beam: Node3D
+var _pulse := 0.0
 
 
 func setup(p_game: Node, p_id: String) -> void:
@@ -222,6 +225,44 @@ func _timers(delta: float) -> void:
 	elif mark_time <= 0.0 and _mark_ring:
 		_mark_ring.queue_free()
 		_mark_ring = null
+		_beam = null
+		beacon = false
+	if beacon and _mark_ring:
+		_shine(delta)
+
+
+## A column of light that shows through everything, throbbing, with a ring going
+## out from its foot every second.
+func _shine(delta: float) -> void:
+	if not _beam:
+		_beam = Node3D.new()
+		_mark_ring.add_child(_beam)
+		_beam.position.y = 15.0 + body_height()
+		for layer in [[0.75, 0.2], [0.28, 0.6]]:
+			var light := MeshInstance3D.new()
+			var tube := CylinderMesh.new()
+			tube.top_radius = layer[0]
+			tube.bottom_radius = layer[0]
+			tube.height = 30.0
+			tube.cap_top = false
+			tube.cap_bottom = false
+			light.mesh = tube
+			var glow := StandardMaterial3D.new()
+			glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glow.albedo_color = Color(MARKED, layer[1])
+			glow.no_depth_test = true
+			glow.disable_fog = true  # the fog event is when it's needed most
+			light.material_override = glow
+			light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_beam.add_child(light)
+		_pulse = 0.0
+	var wide := 1.0 + 0.3 * sin(Time.get_ticks_msec() / 130.0)
+	_beam.scale = Vector3(wide, 1.0, wide)
+	_pulse -= delta
+	if _pulse <= 0.0:
+		_pulse = 1.0
+		Fx.ring(get_parent(), position, radius + 5.0, MARKED, 0.8)
 
 
 ## Damage multipliers that apply to any target.
@@ -353,6 +394,7 @@ func slow(seconds: float) -> void:
 func mark(seconds: float, boost := 1.35) -> void:
 	mark_boost = maxf(boost, mark_boost if mark_time > 0.0 else 1.0)
 	mark_time = maxf(mark_time, seconds)
+	beacon = beacon or boost >= 1.5
 
 
 func push(velocity: Vector3) -> void:
