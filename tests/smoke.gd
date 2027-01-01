@@ -276,6 +276,24 @@ func _views() -> void:
 	p.revive(1.0)
 	await frames(3)
 	check(p.paws != null, "and back to first person after")
+	# Biters rear up first, which leaves time to get away.
+	var foe = game.spawn_enemy("worker", p.position + Vector3(0, 0, 1.3))
+	foe.bite_timer = 0.0
+	p.invulnerable = 0.0
+	p.hp = p.max_hp
+	await frames(6)
+	check(foe.winding_up() and p.hp == p.max_hp, "a biter draws back before it hurts")
+	await frames(40)
+	check(p.hp < p.max_hp, "staying put gets you bitten")
+	foe.bite_timer = 0.0
+	p.hp = p.max_hp
+	await frames(6)
+	p.position += Vector3(0, 0, -4)
+	p.invulnerable = 0.0
+	await frames(25)
+	check(p.hp == p.max_hp, "stepping away in time gets you out of it")
+	foe.queue_free()
+	game.enemies.erase(foe)
 	game.pads[0].first_person = false
 	await frames(3)
 	check(p.paws == null and body.layers == 1, "back to third person")
@@ -297,14 +315,16 @@ func _music() -> void:
 	game.next_boss = "winter"
 	game.start_match([{"bug": "mantis", "shared": 0}])
 	await create_timer(1.5).timeout
-	check(game.music.season == "snowfall" and game.music.battle == 0.0, "winter starts with its calm waltz")
+	check(game.music.season == "winter" and game.music.battle == 0.0, "the bells ring while gathering in winter")
 	game.start_boss()
 	await create_timer(1.5).timeout
-	check(game.music.season == "winter", "the bells ring for the winter boss")
+	check(game.music.season == "winter", "the bells go on for the winter boss")
 	check(game.music.battle > 0.5, "the battle layer comes in for the boss")
-	game.next_boss = ""
 	game.to_title()
-	await frames(2)
+	game.music.play("winter")
+	await create_timer(1.5).timeout
+	check(game.music.season == "snowfall", "the winter title plays the waltz")
+	game.next_boss = ""
 
 
 ## A guardian needs the whole team, and its bonus lasts into the boss fight.

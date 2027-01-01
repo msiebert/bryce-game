@@ -41,8 +41,8 @@ func play(which: String) -> void:
 
 
 func _process(delta: float) -> void:
-	# Winter is cozy while gathering, and rings the bells for the boss.
-	_wanted = "snowfall" if _home == "winter" and game and game.state in ["prep", "tutorial"] else _home
+	# In winter the bells ring all through the match; the menus get a cozy waltz.
+	_wanted = "snowfall" if _home == "winter" and game and game.state in ["title", "select"] else _home
 	if _wanted != season:
 		# The old season bows out before the new one starts.
 		_fade = maxf(0.0, _fade - delta * 1.8)

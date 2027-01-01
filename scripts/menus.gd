@@ -32,7 +32,7 @@ func show_screen(name: String) -> void:
 
 
 func add_pick() -> void:
-	picks.append({"bug": Data.BUG_ORDER[[4, 0, 6, 9][picks.size()]], "shared": 0, "ready": false, "step": 0, "look": 0})
+	picks.append({"bug": Data.BUG_ORDER[0], "shared": 0, "ready": false, "step": 0, "look": 0})
 	_dirty = true
 
 

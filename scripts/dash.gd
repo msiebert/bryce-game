@@ -59,6 +59,58 @@ func _draw_sight() -> void:
 		var off: Vector3 = (player.hurt_from - player.position).rotated(Vector3.UP, -player.yaw)
 		var a := atan2(off.z, off.x)
 		draw_arc(middle, 120, a - 0.35, a + 0.35, 24, Color(1.0, 0.2, 0.12, 1.0 - player.hurt_age / 0.9), 12.0, true)
+	_draw_danger(middle)
+	_draw_threats(middle)
+
+
+## Standing where a big attack is about to land: the edges glow red.
+func _draw_danger(middle: Vector2) -> void:
+	var at: Vector3 = player.position
+	if player.downed or not get_tree().get_nodes_in_group("warnings").any(func(w: Node) -> bool: return w.get_meta("covers").call(at)):
+		return
+	var beat := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 55.0)
+	var deep := size.y * 0.16
+	var red := Color(1.0, 0.1, 0.05, 0.6 * beat)
+	var none := Color(red, 0.0)
+	var corner := [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
+	var inner := [Vector2(deep, deep), Vector2(size.x - deep, deep), size - Vector2(deep, deep), Vector2(deep, size.y - deep)]
+	for i in 4:
+		var k := (i + 1) % 4
+		draw_polygon([corner[i], corner[k], inner[k], inner[i]], [red, red, none, none])
+	_write("MOVE!", middle + Vector2(0, size.y * 0.2), 44, Color(1.0, 0.85, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 300)
+
+
+## Arrows to the enemies that can't be seen from here: red for one about to hit,
+## orange for one that is merely close.
+func _draw_threats(middle: Vector2) -> void:
+	var foes: Array = player.game.enemies.duplicate()
+	if player.game.boss:
+		foes.append(player.game.boss)
+	var ring := minf(size.x, size.y) * 0.3
+	for e in foes:
+		if not is_instance_valid(e) or not e.alive() or e.info.get("static", false) or e.info.get("flees", false):
+			continue
+		var biting: bool = e.prey == player
+		var away: float = e.position.distance_to(player.position) - e.radius
+		if not biting and away > (30.0 if e.is_boss else 6.0) or e.info.get("calm", false) and e.roused <= 0.0 and not biting:
+			continue
+		var spot: Vector3 = e.position + Vector3(0, minf(1.5, e.radius), 0)
+		if not player.camera.is_position_behind(spot):
+			var seen: Vector2 = player.camera.unproject_position(spot) * size / player.camera.get_viewport().get_visible_rect().size
+			if Rect2(Vector2.ZERO, size).grow(-20).has_point(seen):
+				continue
+		var off: Vector3 = (e.position - player.position).rotated(Vector3.UP, -player.yaw)
+		var way := Vector2(off.x, off.z).normalized()
+		var side := way.orthogonal()
+		var big := 2.0 if biting or e.is_boss else 1.3
+		if biting:
+			big += 0.25 * sin(Time.get_ticks_msec() / 45.0)
+		var tip := middle + way * (ring + 26.0 * big)
+		var base := middle + way * ring
+		var arrow := PackedVector2Array([tip, base + side * 20.0 * big, base + way * 7.0 * big, base - side * 20.0 * big])
+		draw_colored_polygon(arrow, Color(1.0, 0.12, 0.08) if biting else Color(1.0, 0.6, 0.15, 0.85))
+		arrow.append(tip)
+		draw_polyline(arrow, Color(UI.INK, 0.9), 3.0, true)
 
 
 # --- left: who you are and how you're doing ---

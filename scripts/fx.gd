@@ -71,6 +71,8 @@ static func ring(parent: Node, pos: Vector3, radius: float, color: Color, second
 static func warn_circle(parent: Node, pos: Vector3, radius: float, seconds: float) -> void:
 	var holder := Node3D.new()
 	parent.add_child(holder)
+	holder.add_to_group("warnings")
+	holder.set_meta("covers", func(at: Vector3) -> bool: return Vector2(at.x - pos.x, at.z - pos.z).length() < radius + 0.4)
 	hoop(holder, pos, radius, Color(1.0, 0.15, 0.1, 0.95), 0.25)
 	var fill := disc(holder, pos, radius, Color(1.0, 0.2, 0.1, 0.3))
 	fill.scale = Vector3(0.05, 1, 0.05)
@@ -83,6 +85,10 @@ static func warn_line(parent: Node, from: Vector3, to: Vector3, width: float, se
 	var holder := Node3D.new()
 	holder.position = Vector3((from.x + to.x) / 2.0, 0.14, (from.z + to.z) / 2.0)
 	parent.add_child(holder)
+	holder.add_to_group("warnings")
+	holder.set_meta("covers", func(at: Vector3) -> bool:
+		var flat := Vector2(at.x, at.z)
+		return flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, Vector2(from.x, from.z), Vector2(to.x, to.z))) < width / 2.0 + 0.4)
 	var dir := to - from
 	holder.rotation.y = atan2(dir.x, dir.z)
 	var length := Vector2(dir.x, dir.z).length()

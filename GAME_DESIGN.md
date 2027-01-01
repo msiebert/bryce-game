@@ -80,7 +80,9 @@ Boss ratings, out of 10. Boss health should also scale with the number of player
 
 ## Bugs of each area
 
-Three out of four bugs in an area are its own; the rest belong to the coming boss. The waves are the boss's bugs.
+Three out of four bugs in an area are its own; the rest belong to the coming boss. The waves are the boss's bugs. Any of them rears up under a red "!" for about half a second before it bites, so there is time to step away.
+
+In first person, arrows point to enemies out of view (red when about to bite), and the edges of the screen glow red when a big attack is about to land where you stand.
 
 | Area | Common | Tougher | What they do |
 |---|---|---|---|
@@ -427,7 +429,7 @@ Choices made while building, where the notes above left something open. Any of t
 **Polish**
 
 - All art, sounds and music are made in code.
-- Each season has its own looping track: spring is flute and pizzicato, summer steel pan and guitar, autumn a monster party with rattling bones, winter a slow jazz waltz while gathering and Carol of the Bells for the boss. Drums and low strings join in at camps and bosses, and the music dips under sound effects.
+- Each season has its own looping track: spring is flute and pizzicato, summer steel pan and guitar, autumn a monster party with rattling bones, winter Carol of the Bells all through the match, with a slow jazz waltz on the menus. Drums and low strings join in at camps and bosses, and the music dips under sound effects.
 - Voice lines are subtitles with a chirp, three per bug. There are no recorded voices.
 - "Moth" became **Moth to a Flame**, given to whoever was downed most.
 

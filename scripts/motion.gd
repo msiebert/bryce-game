@@ -27,6 +27,7 @@ var cast_age := 10.0
 var roll_age := 10.0
 var roll_way := Vector3.FORWARD
 var hurt := 0.0
+var rage := 0.0  # drawn back, about to bite
 var _last_yaw := 0.0
 
 
@@ -164,6 +165,8 @@ func step(delta: float, speed: float, airborne := false, rise := 0.0, hover := 0
 		pitch += rear * 0.42
 		up += rear * 0.16
 	lean += sin(time * 60.0) * 0.12 * hurt
+	pitch += rage * 0.5
+	up += rage * 0.18
 	if dazed:
 		lean += sin(time * 7.0) * 0.14
 	model.rotation.x = pitch - hurt * 0.15
@@ -171,7 +174,7 @@ func step(delta: float, speed: float, airborne := false, rise := 0.0, hover := 0
 	model.position = Vector3(0, up, 0) + Basis(Vector3.UP, model.rotation.y) * Vector3(0, 0, -hit * 0.5)
 	if roll_age < 0.36:
 		_roll(roll_age / 0.36)
-	model.scale = size * Vector3(1.0 / sqrt(squash), squash, 1.0 / sqrt(squash)) * (1.0 + hurt * 0.15)
+	model.scale = size * Vector3(1.0 / sqrt(squash), squash, 1.0 / sqrt(squash)) * (1.0 + hurt * 0.15 + rage * 0.16)
 
 
 func _roll(t: float) -> void:

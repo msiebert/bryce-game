@@ -10,6 +10,7 @@ const Gear = preload("res://scripts/gear.gd")
 const Zone = preload("res://scripts/zone.gd")
 const Icons = preload("res://scripts/icons.gd")
 
+const WIND := 0.45  # seconds between drawing back and biting
 const MARKED := Color(1.0, 0.9, 0.15)
 
 var game: Node
@@ -31,6 +32,9 @@ var fierce := 0.0  # how far into the gathering it was born, 0 to 1
 var flash_time := 0.0
 var knock := Vector3.ZERO
 var bite_timer := 1.0
+var prey: Node3D  # who is about to be bitten
+var _wind := 0.0
+var _alarm: Label3D
 var wander := Vector3.ZERO
 var wander_timer := 0.0
 var hitters := {}
@@ -109,6 +113,7 @@ func _physics_process(delta: float) -> void:
 		model.scale = Vector3.ONE * (1.0 + maxf(0.0, flash_time) * 1.8)
 		return
 	if stun_time > 0.0:
+		_calm_down()
 		_settle(delta, Vector3.ZERO)
 		motion.step(delta, 0.0, false, 0.0, 0.4 if flying else 0.0, true)
 		return
@@ -136,6 +141,9 @@ func _physics_process(delta: float) -> void:
 			_leap = Vector3.ZERO
 			bite_timer = minf(bite_timer, 0.15)
 		return
+	if prey:
+		_bite(delta)
+		return
 	# Quick enough to be a nuisance: the fast ones catch a bug that just walks off.
 	var speed: float = (1.0 + info.speed * 0.4) * (0.45 if slow_time > 0.0 else 1.0)
 	if target and not info.get("flees", false):
@@ -157,9 +165,7 @@ func _physics_process(delta: float) -> void:
 		if offset.length() > radius + 0.9:
 			direction = offset.normalized()
 		elif bite_timer <= 0.0 and absf(target.position.y - position.y) < 2.6:
-			bite_timer = 1.25
-			motion.strike(0.35)
-			target.take_damage(info.damage * 3.0 * (1.0 + 0.7 * fierce) * Data.DIFFICULTY[game.difficulty].damage, position, "air" if flying else "ground", self)
+			_draw_back(target)
 	else:
 		wander_timer -= delta
 		if wander_timer <= 0.0:
@@ -173,6 +179,58 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), minf(1.0, delta * 10.0))
 	_settle(delta, direction)
 	motion.step(delta, direction.length() * speed, position.y > game.yard.ground(position) + 0.15, fall, 0.4 if flying else 0.0)
+
+
+func winding_up() -> bool:
+	return is_instance_valid(prey)
+
+
+## Rears up under a red "!", so there is a moment to step away.
+func _draw_back(target: Node3D) -> void:
+	prey = target
+	_wind = WIND
+	if not _alarm:
+		_alarm = Label3D.new()
+		_alarm.text = "!"
+		_alarm.font = preload("res://fonts/hud.tres")
+		_alarm.font_size = 150
+		_alarm.outline_size = 36
+		_alarm.pixel_size = 0.0045
+		_alarm.modulate = Color(1.0, 0.16, 0.1)
+		_alarm.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_alarm.no_depth_test = true
+		add_child(_alarm)
+	_alarm.position.y = body_height() + 0.55
+	_alarm.show()
+
+
+func _bite(delta: float) -> void:
+	_wind -= delta
+	if not is_instance_valid(prey) or prey.downed:
+		_calm_down()
+		return
+	var offset := Vector3(prey.position.x - position.x, 0, prey.position.z - position.z)
+	rotation.y = lerp_angle(rotation.y, atan2(-offset.x, -offset.z), minf(1.0, delta * 10.0))
+	var drawn := 1.0 - maxf(0.0, _wind) / WIND
+	motion.rage = drawn
+	_alarm.scale = Vector3.ONE * (1.0 + 0.3 * sin(drawn * PI * 3.0))
+	_settle(delta, Vector3.ZERO)
+	motion.step(delta, 0.0, position.y > game.yard.ground(position) + 0.15, fall, 0.4 if flying else 0.0)
+	if _wind > 0.0:
+		return
+	var target := prey
+	_calm_down()
+	bite_timer = 0.8
+	motion.strike(0.35)
+	if offset.length() <= radius + 1.7 and absf(target.position.y - position.y) < 2.6:
+		target.take_damage(info.damage * 3.0 * (1.0 + 0.7 * fierce) * Data.DIFFICULTY[game.difficulty].damage, position, "air" if flying else "ground", self)
+
+
+func _calm_down() -> void:
+	prey = null
+	motion.rage = 0.0
+	if _alarm:
+		_alarm.hide()
 
 
 ## Walks round tall things and hops over low ones.

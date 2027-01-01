@@ -341,7 +341,7 @@ func _change_view(first: bool) -> void:
 	else:
 		paws.queue_free()
 		paws = null
-	pitch = -0.1 if first else -0.42
+	pitch = -0.2 if first else -0.42
 
 
 func _actions(delta: float, wish: Vector3) -> void:
