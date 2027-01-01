@@ -9,6 +9,7 @@ const Sfx = preload("res://scripts/sfx.gd")
 const Menus = preload("res://scripts/menus.gd")
 const Icons = preload("res://scripts/icons.gd")
 const Hud = preload("res://scripts/hud.gd")
+const Board = preload("res://scripts/board.gd")
 const Player = preload("res://scripts/player.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
@@ -113,6 +114,12 @@ func to_title() -> void:
 	menus.show_screen("title")
 
 
+## Rebuilds the yard behind the title in the look just picked.
+func restyle() -> void:
+	_clear_screens()
+	_new_world()
+
+
 func to_select(tutorial: bool) -> void:
 	get_tree().paused = false
 	_clear_screens()
@@ -132,6 +139,7 @@ func try_start() -> void:
 
 
 func start_match(picks: Array, tutorial := false) -> void:
+	_clear_screens()
 	_new_world()
 	menus.show_screen("")
 	state = "tutorial" if tutorial else "prep"
@@ -228,6 +236,10 @@ func _build_split_screen() -> void:
 		text.add_theme_font_size_override("font_size", 60)
 		text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		map.add_child(text)
+	var board := Board.new()
+	board.game = self
+	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screens.add_child(board)
 	# The main window only shows the split screens, so don't draw the world twice.
 	get_viewport().disable_3d = true
 

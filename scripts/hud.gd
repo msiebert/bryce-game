@@ -1,17 +1,12 @@
 extends Control
-## One player's heads-up display inside their part of the split screen.
+## One player's heads-up display inside their part of the split screen. Only
+## what is theirs alone; text that everyone shares is in board.gd.
 
 const Dash = preload("res://scripts/dash.gd")
 const UI = preload("res://scripts/ui.gd")
 
 var player
 var game: Node
-var _timer: Label
-var _sub_info: Label
-var _boss_box: Control
-var _boss_name: Label
-var _boss_hp: ProgressBar
-var _banner: Label
 var _card: PanelContainer
 var _card_label: Label
 var _subtitle: Label
@@ -28,16 +23,6 @@ func setup(p_game: Node, p_player) -> void:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fit()
-	var top := UI.column(self, 2)
-	UI.place(top, Vector2(0.5, 0), Vector2(0, 8))
-	_timer = UI.label(top, "", 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 8)
-	_sub_info = UI.label(top, "", 16, UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER, 6)
-	_boss_box = UI.column(top, 2)
-	_boss_box.custom_minimum_size = Vector2(420, 0)
-	_boss_name = UI.label(_boss_box, "", 18, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 6)
-	_boss_hp = UI.bar(_boss_box, Color(0.95, 0.3, 0.2), 16)
-	_banner = UI.label(top, "", 26, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 10)
-
 	var dash := Dash.new()
 	dash.game = game
 	dash.player = player
@@ -48,7 +33,7 @@ func _ready() -> void:
 	UI.place(_card, Vector2(0.5, 0.62))
 	_card_label = UI.label(_card, "", 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	_center = UI.label(self, "", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 10)
-	UI.place(_center, Vector2(0.5, 0.45))
+	UI.place(_center, Vector2(0.5, 0.5))
 	_subtitle = UI.label(self, "", 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 9)
 	UI.place(_subtitle, Vector2(0.5, 0.7))
 	_tutorial = UI.panel(self, UI.PANEL, player.color)
@@ -68,17 +53,6 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(player):
 		return
 	_fit()
-	_timer.text = game.timer_text()
-	_sub_info.text = game.status_text()
-	var boss = game.boss
-	_boss_box.visible = boss != null and boss.alive()
-	if _boss_box.visible:
-		var broken: int = boss.weak_points.filter(func(w: Dictionary) -> bool: return w.broken).size()
-		_boss_name.text = "%s   (weak points broken: %d/2)" % [boss.info.name, broken]
-		_boss_hp.max_value = boss.max_hp
-		_boss_hp.value = boss.hp
-	_banner.text = game.banner_text
-
 	_card.visible = player.card_time > 0.0
 	_card_label.text = player.card_text
 	_subtitle.text = player.subtitle if player.subtitle_time > 0.0 else ""

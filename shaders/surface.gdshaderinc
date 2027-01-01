@@ -1,6 +1,7 @@
 // Shared PBR surface. Noise is projected from three sides in the object's own
 // space (so it sticks to moving bugs) and drives colour, roughness and bumps.
 // EDGED: knows the box or cylinder it is on, for rounded edges and edge wear.
+// TOON: the comic look. Flat bands of light, tinted shadow, rim light, dots.
 // CLEAR: see-through (wings, shields). SOFT: lawn patches with a ragged rim.
 
 uniform vec4 albedo : source_color = vec4(1.0);
@@ -21,6 +22,7 @@ uniform float root_shade = 0.0; // height over which blades darken toward the so
 uniform float glow = 0.0;
 uniform float pixel = 0.0; // size of one texture pixel; 0 paints smoothly
 uniform float sway = 0.0; // how far tips move in the breeze
+uniform float edge_light = 0.0; // strength of the bright edge in the comic look
 uniform float soften = 0.0; // light thin blades as if they faced the sky
 
 #ifdef EDGED
@@ -33,6 +35,9 @@ varying vec3 facing;
 varying flat vec3 offset;
 varying flat vec3 stretch;
 varying flat mat3 to_view;
+#ifdef TOON
+varying float brush;
+#endif
 
 void vertex() {
 	mat3 m = mat3(MODEL_MATRIX);
@@ -92,7 +97,14 @@ void fragment() {
 	vec3 p = (at + offset) * detail_scale * along;
 	float fine = noise3(p, w);
 	float broad = noise3(p * 0.17 + 0.37, w);
+#ifdef TOON
+	// Broad painted patches with crisp edges instead of fine grain.
+	float wash = noise3(p * 0.45 + 0.11, w);
+	brush = wash - 0.5;
+	fine = mix(0.5, smoothstep(0.44, 0.47, wash) * 0.4 + smoothstep(0.58, 0.61, wash) * 0.4 + 0.1, 0.6);
+#endif
 	vec3 chip = vec3(0.0);
+#ifndef TOON
 	if (pixel > 0.0) {
 		// One flat shade and one slight tilt per pixel, blending away with distance.
 		vec3 cell = floor((at + offset - n * pixel * 0.5) / pixel);
@@ -106,6 +118,7 @@ void fragment() {
 		fine = mix(fine, blocky, near);
 		chip = (h - 0.5) * 0.35 * near;
 	}
+#endif
 #ifdef EDGED
 	// Paint and polish go first on the corners, in an uneven line.
 	worn = smoothstep(soft * 1.5, 0.0, edge + (fine - 0.4) * soft * 2.4) * wear;
@@ -126,7 +139,11 @@ void fragment() {
 	vec3 push = vec3(0.0, bx.y, bx.x) * w.x + vec3(by.x, 0.0, by.y) * w.y + vec3(bz, 0.0) * w.z;
 
 	ALBEDO = max(color, vec3(0.0));
+#ifdef TOON
+	NORMAL = normalize(NORMAL + to_view * (push * bump * 0.12 + bend * 0.6));
+#else
 	NORMAL = normalize(NORMAL + to_view * (push * bump + bend + chip * bump));
+#endif
 #ifdef SWAY
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, soften));
 #endif
@@ -154,4 +171,50 @@ void fragment() {
 #ifdef LEAFY
 	BACKLIGHT = ALBEDO * translucency;
 #endif
+#ifdef TOON
+	// No mirror of the sky; highlights are painted in light() below.
+	METALLIC = 0.0;
+	SPECULAR = 0.0;
+	AO = 1.0;
+#ifdef SWAY
+	ROUGHNESS = root_shade > 0.0 ? 1.0 : 0.6;
+#else
+	ROUGHNESS = 0.6;
+#endif
+	// A cool second rim from the sky, on the edges the sun doesn't reach.
+	float edge_on = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	EMISSION += edge_light * smoothstep(0.74, 0.8, edge_on) * smoothstep(-0.2, 0.5, up) * (color * 0.45 + vec3(0.006, 0.012, 0.03));
+#endif
 }
+
+#ifdef TOON
+void light() {
+	vec3 sun = LIGHT_COLOR / PI;
+	float facing_light = dot(NORMAL, LIGHT) + brush * 0.22;
+	float cast = ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		cast = smoothstep(0.35, 0.6, ATTENUATION);
+	}
+	float band = smoothstep(0.0, 0.05, facing_light);
+	float bright = smoothstep(0.5, 0.55, facing_light);
+	// Printed dots fade the light band into the shadow.
+	vec2 grid = mat2(vec2(0.707, 0.707), vec2(-0.707, 0.707)) * FRAGCOORD.xy / 6.0;
+	float spot = length(fract(grid) - 0.5);
+	float dots = smoothstep(0.1, 0.0, spot - clamp(0.62 + facing_light * 2.0, 0.0, 0.62)) * step(facing_light, 0.02);
+	float level = max(band * (0.8 + 0.28 * bright), dots * 0.2 * edge_light);
+#ifdef LEAFY
+	level = max(level, translucency * 0.45);
+#endif
+	DIFFUSE_LIGHT += sun * cast * level;
+
+	// One clean-edged highlight, tighter on glossier things. Shells keep
+	// their own color in it, since a flat plate catches it all over; eyes glint white.
+	float gloss = 1.0 - rough_low;
+	float peak = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), mix(12.0, 90.0, gloss * gloss));
+	SPECULAR_LIGHT += sun * cast * band * smoothstep(0.6, 0.7, peak) * gloss * gloss * (ALBEDO * 0.8 + 0.015 + step(0.85, gloss) * 0.5 + metal * 0.3);
+	// The comic-book edge light.
+	float edge_on = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	SPECULAR_LIGHT += sun * cast * edge_light * smoothstep(0.76, 0.82, edge_on) * smoothstep(-0.1, 0.25, dot(NORMAL, LIGHT)) * (0.012 + 0.8 * ALBEDO);
+}
+#endif

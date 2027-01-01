@@ -41,7 +41,6 @@ func _draw() -> void:
 	_draw_ultimate()
 	_draw_abilities()
 	_draw_powerups()
-	_draw_friends()
 
 
 # --- left: who you are and how you're doing ---
@@ -185,20 +184,3 @@ func _draw_powerups() -> void:
 	if not player.powerups.is_empty():
 		_key(player.pad.label("power"), Vector2(left - 16, top + box.y / 2.0))
 		_write(Data.POWERUPS[player.powerups[0]].name, Vector2(left + 8, top - 7), 15)
-
-
-# --- top right: friends ---
-
-func _draw_friends() -> void:
-	var row := 0
-	for p in game.players:
-		if p == player:
-			continue
-		var at := Vector2(size.x - 148, 18 + row * 34)
-		_write("P%d  %s" % [p.index + 1, p.info.name], at + Vector2(4, 12), 15, p.color.lightened(0.35))
-		_slab(at + Vector2(0, 17), Vector2(128, 8), DARK)
-		if p.downed:
-			_write("DOWN", at + Vector2(130, 12), 15, Color(1.0, 0.4, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, 50)
-		elif p.hp > 0.0:
-			_slab(at + Vector2(0, 17), Vector2(128.0 * clampf(p.hp / p.max_hp, 0.0, 1.0), 8), p.color)
-		row += 1

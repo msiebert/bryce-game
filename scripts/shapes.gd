@@ -44,6 +44,12 @@ const FINISHES := {
 	"water": {},
 }
 
+## Finishes that catch a bright edge in the comic look: characters and props,
+## not the ground, where a low view would light it all.
+const RIMMED := ["shell", "chitin", "fuzz", "fur", "cloth", "ice", "paint", "metal", "rubber", "petal", "eye"]
+
+static var comic := true  # cel shading, or the realistic look
+static var _toon := {}  # each shader's comic version
 static var _materials := {}
 static var _noise: NoiseTexture2D
 static var _noise_bumps: NoiseTexture2D
@@ -95,11 +101,31 @@ static func _shader_for(finish: String, clear: bool, edged: bool) -> Shader:
 	return EDGED if edged else SURFACE
 
 
+## Switches looks. Anything already built keeps its old one.
+static func set_comic(on: bool) -> void:
+	comic = on
+	_materials.clear()
+
+
+static func _styled(shader: Shader) -> Shader:
+	if not comic:
+		return shader
+	if not _toon.has(shader):
+		var made := Shader.new()
+		made.code = shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define TOON")
+		_toon[shader] = made
+	return _toon[shader]
+
+
 static func material(color: Color, glow := 0.0, finish := "shell", edged := false) -> ShaderMaterial:
 	var key := "%s_%s_%s_%s" % [color.to_html(), glow, finish, edged]
 	if not _materials.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = _shader_for(finish, color.a < 1.0, edged)
+		m.shader = _styled(_shader_for(finish, color.a < 1.0, edged))
+		if comic:
+			m.set_shader_parameter("edge_light", 1.0 if finish in RIMMED else 0.0)
+		if finish == "water":
+			m.set_shader_parameter("ripple_map", noise_map())
 		m.set_shader_parameter("albedo", color)
 		m.set_shader_parameter("noise_map", noise_map())
 		m.set_shader_parameter("noise_normal", noise_bumps())

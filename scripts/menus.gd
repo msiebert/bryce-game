@@ -3,7 +3,9 @@ extends CanvasLayer
 
 const Data = preload("res://scripts/data.gd")
 const UI = preload("res://scripts/ui.gd")
+const S = preload("res://scripts/shapes.gd")
 const Select = preload("res://scripts/select.gd")
+const Title = preload("res://scripts/title.gd")
 
 var game: Node
 var screen := ""
@@ -47,7 +49,7 @@ func _process(_delta: float) -> void:
 func _items() -> Array:
 	match screen:
 		"title":
-			return ["Play", "Tutorial", "Gathering time: %d minute%s" % [game.prep_seconds / 60, "" if game.prep_seconds == 60 else "s"], "Difficulty: %s" % Data.DIFFICULTY[game.difficulty].name, "Volume: %d%%" % int(round(game.sfx.volume * 100)), "Quit"]
+			return ["Play", "Tutorial", "Gathering time: %d minute%s" % [game.prep_seconds / 60, "" if game.prep_seconds == 60 else "s"], "Difficulty: %s" % Data.DIFFICULTY[game.difficulty].name, "Volume: %d%%" % int(round(game.sfx.volume * 100)), "Look: %s" % ("Comic" if S.comic else "Realistic"), "Quit"]
 		"pause":
 			var items := ["Resume",
 				"Camera speed: %d%%" % int(round(pauser.sensitivity * 100)),
@@ -97,6 +99,9 @@ func _adjust(item: String, turn: int) -> void:
 		game.difficulty = _step(Data.DIFFICULTY_ORDER, game.difficulty, turn)
 	elif item.begins_with("Volume"):
 		game.sfx.volume = clampf(game.sfx.volume + turn * 0.1, 0.0, 1.0)
+	elif item.begins_with("Look"):
+		S.set_comic(not S.comic)
+		game.restyle()
 	elif item.begins_with("Camera"):
 		pauser.sensitivity = clampf(pauser.sensitivity + turn * 0.1, 0.4, 2.0)
 	elif item.begins_with("Invert"):
@@ -174,7 +179,9 @@ func _handle_select(pad, index: int) -> void:
 
 
 func _build() -> void:
-	if root is Control and screen == "select" and root.get_child_count() > 0 and root.get_child(0) is Select:
+	# These two draw themselves every frame, so they need no rebuilding.
+	var shown: Node = root.get_child(0) if root and root.get_child_count() > 0 else null
+	if screen == "select" and shown is Select or screen == "title" and shown is Title and shown.look == S.comic:
 		return
 	if root:
 		root.queue_free()
@@ -183,9 +190,11 @@ func _build() -> void:
 	add_child(root)
 	match screen:
 		"title":
-			_build_title()
+			var title := Title.new()
+			title.menus = self
+			root.add_child(title)
+			UI.full(title)
 		"select":
-			# Draws itself from `picks`, so it needs no rebuilding.
 			var select := Select.new()
 			select.menus = self
 			root.add_child(select)
@@ -203,17 +212,6 @@ func _menu_rows(parent: Node) -> void:
 		var box := UI.panel(parent, UI.ACCENT if chosen else UI.PANEL)
 		box.custom_minimum_size = Vector2(440, 0)
 		UI.label(box, items[i], 24, UI.INK if chosen else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-func _build_title() -> void:
-	var column := UI.column(root, 10)
-	UI.place(column, Vector2(0.5, 0.5))
-	UI.label(column, "BOOKER'S", 64, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 22).add_theme_font_override("font", UI.TITLE_FONT)
-	UI.label(column, "BUG BASH", 120, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 30).add_theme_font_override("font", UI.TITLE_FONT)
-	UI.label(column, "Gather. Grow. Defend home together.", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 10)
-	_menu_rows(column)
-	var joined := UI.label(root, "%d of 4 players joined\nPress A on a controller, or Enter on the keyboard, to join" % game.pads.size(), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 8)
-	UI.place(joined, Vector2(0.5, 1), Vector2(0, -20))
 
 
 func _build_list(title: String, hint: String) -> void:

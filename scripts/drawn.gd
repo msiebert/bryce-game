@@ -5,6 +5,8 @@ extends Control
 const Data = preload("res://scripts/data.gd")
 const UI = preload("res://scripts/ui.gd")
 const Icons = preload("res://scripts/icons.gd")
+const Atmosphere = preload("res://scripts/atmosphere.gd")
+const S = preload("res://scripts/shapes.gd")
 const Models = preload("res://scripts/models.gd")
 
 const SLANT := 0.2  # how far boxes lean, matching the lettering
@@ -35,6 +37,9 @@ static func stage(bug_id: String, pixels: Vector2i, live: bool) -> Dictionary:
 	around.environment.ambient_light_color = Color(0.75, 0.82, 1.0)
 	around.environment.ambient_light_energy = 0.8
 	view.add_child(around)
+	if S.comic:
+		around.environment.ambient_light_color = Color(0.5, 0.5, 0.95)
+		view.add_child(Atmosphere.ink_lines())
 	var camera := Camera3D.new()
 	camera.fov = 30.0
 	view.add_child(camera)
