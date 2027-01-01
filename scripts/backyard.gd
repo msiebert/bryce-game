@@ -5,6 +5,7 @@ const S = preload("res://scripts/shapes.gd")
 const Sculpt = preload("res://scripts/sculpt.gd")
 const Atmosphere = preload("res://scripts/atmosphere.gd")
 const Heights = preload("res://scripts/heights.gd")
+const Seasons = preload("res://scripts/seasons.gd")
 
 const HALF := 100.0
 
@@ -14,6 +15,9 @@ const PLOTS := [
 	{"at": Vector2(-70, -79), "half": Vector2(27, 19), "color": Color(0.5, 0.34, 0.22), "finish": "bark"},
 	{"at": Vector2(-72, 72), "half": Vector2(22, 20), "color": Color(0.66, 0.63, 0.6), "finish": "stone"},
 ]
+
+var season := "summer"
+var look: Dictionary  # its entry in Seasons.LOOKS
 
 var rng := RandomNumberGenerator.new()
 ## For looks only. Using `rng` would move the yard's obstacles.
@@ -33,16 +37,21 @@ var high: Array = []  # spots worth climbing to
 
 
 func _ready() -> void:
+	look = Seasons.LOOKS[season]
 	rng.seed = 7
 	decor.seed = 21
-	add_child(Atmosphere.new())
+	var air := Atmosphere.new()
+	air.look = look
+	add_child(air)
 	_ground()
 	_patio()
 	_flower_bed()
 	_tall_grass()
 	_sandbox()
 	_puddle()
-	Heights.new().build(self)
+	var heights := Heights.new()
+	heights.build(self)
+	Seasons.new().build(self, heights)
 	_details()
 	_obstacles()
 	_beyond_the_fence()
@@ -132,8 +141,15 @@ func push_out(pos: Vector3, radius: float, flies: bool) -> Vector3:
 	return pos
 
 
+## In winter the pond is ice, and anyone can walk on it.
+func frozen() -> bool:
+	return look.snow > 0.0
+
+
 ## The way out of the pond from here. Zero on dry land.
 func shore(pos: Vector3) -> Vector3:
+	if frozen():
+		return Vector3.ZERO
 	for side in [-1.0, 1.0]:
 		var x := pos.x + 48.0
 		var z: float = pos.z - side * 14.0
@@ -215,17 +231,22 @@ func _at(x0: float, x1: float, z0: float, z1: float) -> Vector3:
 	return Vector3(rng.randf_range(x0, x1), 0, rng.randf_range(z0, z1))
 
 
+## Bare ground with this season's dusting of snow on it.
+func _snowy(color: Color, share := 1.0) -> Color:
+	return color.lerp(Color(0.9, 0.94, 1.0), look.snow * share)
+
+
 func _ground() -> void:
-	S.dress(S.box(self, Vector3(HALF * 2 + 60, 1, HALF * 2 + 60), Color(0.33, 0.58, 0.24), Vector3(0, -0.5, 0)), "lawn")
+	S.dress(S.box(self, Vector3(HALF * 2 + 60, 1, HALF * 2 + 60), look.lawn, Vector3(0, -0.5, 0)), "lawn")
 	S.solid_box(self, Vector3(HALF * 2, 1, HALF * 2), Vector3(0, -0.5, 0))
 	# Patches of lighter and darker lawn.
 	for i in 150:
-		var shade := Color(0.38, 0.64, 0.26) if i % 2 == 0 else Color(0.29, 0.52, 0.22)
+		var shade: Color = look.patch[i % 2]
 		var patch := S.dress(S.cylinder(self, rng.randf_range(2, 6), 0.02, shade, _at(-95, 95, -95, 95) + Vector3(0, 0.005 + i * 0.00008, 0)), "patch")
 		patch.scale.z = rng.randf_range(0.5, 1.3)
 	for plot in PLOTS:
 		var size := Vector3(plot.half.x * 2.0, 0.1, plot.half.y * 2.0)
-		S.dress(S.box(self, size, plot.color, Vector3(plot.at.x, 0.04, plot.at.y)), plot.finish)
+		S.dress(S.box(self, size, _snowy(plot.color), Vector3(plot.at.x, 0.04, plot.at.y)), plot.finish)
 	# Fence. Its wall is taller than it looks: nobody leaves.
 	for side in [-1.0, 1.0]:
 		S.solid_box(self, Vector3(HALF * 2, 60, 2), Vector3(0, 30, side * (HALF + 1)))
@@ -238,6 +259,9 @@ func _ground() -> void:
 			var height := rng.randf_range(10.0, 11.0)
 			S.dress(S.box(self, Vector3(3.6, height, 0.8), tint, Vector3(x, height / 2, side * (HALF + 0.6))), "wood")
 			S.dress(S.box(self, Vector3(0.8, height, 3.6), tint, Vector3(side * (HALF + 0.6), height / 2, x)), "wood")
+			if look.snow > 0.0:
+				S.dress(S.box(self, Vector3(3.7, 0.5, 1.1), Color(0.95, 0.97, 1.0), Vector3(x, height + 0.15, side * (HALF + 0.6))), "sand")
+				S.dress(S.box(self, Vector3(1.1, 0.5, 3.7), Color(0.95, 0.97, 1.0), Vector3(side * (HALF + 0.6), height + 0.15, x)), "sand")
 		x += 4.1
 
 
@@ -248,7 +272,7 @@ func _patio() -> void:
 		for gz in range(-5, 6):
 			var pos := Vector3(gx * 3.1 + (gz % 2) * 1.5, 0.06, gz * 3.1)
 			if Vector2(pos.x, pos.z).length() < 15.5:
-				S.dress(S.box(self, Vector3(2.9, 0.08, 2.9), Color(0.76, 0.72, 0.65).darkened(rng.randf_range(0.0, 0.14)), pos), "stone")
+				S.dress(S.box(self, Vector3(2.9, 0.08, 2.9), _snowy(Color(0.76, 0.72, 0.65).darkened(rng.randf_range(0.0, 0.14)), 0.5), pos), "stone")
 	# Flowerpots for cover, at the edge of the boss arena (players can go out to 25).
 	for i in 5:
 		var angle := TAU * i / 5.0 + 0.157  # keeps the paths to each zone clear
@@ -292,7 +316,7 @@ func _clods() -> void:
 
 
 func _flower_bed() -> void:
-	S.dress(S.box(self, Vector3(58, 0.1, 34), Color(0.38, 0.25, 0.16), Vector3(0, 0.04, -52)), "earth")
+	S.dress(S.box(self, Vector3(58, 0.1, 34), _snowy(Color(0.38, 0.25, 0.16)), Vector3(0, 0.04, -52)), "earth")
 	_clods()
 	for x in range(-29, 30, 3):
 		for z in [-34.5, -69.5]:
@@ -300,7 +324,7 @@ func _flower_bed() -> void:
 			stone.rock(Vector3(2.7, decor.randf_range(1.2, 1.9), 1.8), Color(0.65, 0.62, 0.58).darkened(rng.randf_range(0, 0.2)), decor)
 			stone.place(self, "rock", Vector3(x, 0.2, z)).rotation.y = decor.randf_range(-0.25, 0.25)
 			_hurdle(Vector3(2.75, 0.85, 1.5), Vector3(x, 0, z))
-	var petals := [Color(0.96, 0.38, 0.55), Color(0.98, 0.9, 0.95), Color(0.62, 0.42, 0.95), Color(0.95, 0.35, 0.2)]
+	var petals: Array = look.petals
 	var i := 0
 	for x in range(-24, 25, 8):
 		for z in [-62, -52, -42]:
@@ -330,7 +354,7 @@ func _tall_grass() -> void:
 			pos = Vector3(hill.x + 66.0, pos.y, hill.y)
 		var tilt := Basis(Vector3(1, 0, 0), rng.randf_range(-0.3, 0.3)) * Basis(Vector3(0, 0, 1), rng.randf_range(-0.3, 0.3))
 		multi.set_instance_transform(i, Transform3D(tilt.scaled_local(Vector3(1, rng.randf_range(0.7, 1.2), 1)), pos))
-		multi.set_instance_color(i, Color(0.16, 0.38, 0.05).lerp(Color(0.36, 0.52, 0.08), rng.randf()))
+		multi.set_instance_color(i, look.tall[0].lerp(look.tall[1], rng.randf()))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = multi
 	node.material_override = _blades(Color.WHITE, height)
@@ -338,7 +362,7 @@ func _tall_grass() -> void:
 
 
 func _sandbox() -> void:
-	var sand := Color(0.92, 0.81, 0.55)
+	var sand := _snowy(Color(0.92, 0.81, 0.55), 0.7)
 	S.dress(S.box(self, Vector3(46, 0.1, 32), sand, Vector3(0, 0.05, 52)), "sand")
 	var wood := Color(0.65, 0.4, 0.22)
 	for z in [35.6, 68.4]:
@@ -364,7 +388,7 @@ func _puddle() -> void:
 	for side in [-1.0, 1.0]:
 		var center := Vector3(-48, 0, side * 14)
 		for i in 5:
-			var pool := S.dress(S.cylinder(self, rng.randf_range(7, 9), 0.08, Color(0.25, 0.55, 0.92, 0.85), center + Vector3(rng.randf_range(-4, 4), 0.07 + i * 0.004, rng.randf_range(-2, 2))), "water")
+			var pool := S.dress(S.cylinder(self, rng.randf_range(7, 9), 0.08, Color(0.68, 0.86, 0.98) if frozen() else Color(0.25, 0.55, 0.92, 0.85), center + Vector3(rng.randf_range(-4, 4), 0.07 + i * 0.004, rng.randf_range(-2, 2))), "ice" if frozen() else "water")
 			pool.scale.z = 0.8
 		for i in 12:
 			var a := TAU * i / 12.0
@@ -418,7 +442,7 @@ func _lawn_blades() -> void:
 		for i in spots.size():
 			var turn := Basis(Vector3.UP, decor.randf() * TAU)
 			multi.set_instance_transform(i, Transform3D(turn.scaled_local(Vector3.ONE * decor.randf_range(0.7, 1.3)), spots[i] - middle))
-			multi.set_instance_color(i, Color(0.4, 0.66, 0.24).lerp(Color(0.58, 0.78, 0.32), decor.randf()).srgb_to_linear())
+			multi.set_instance_color(i, look.blades[0].lerp(look.blades[1], decor.randf()).srgb_to_linear())
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = multi
 		node.material_override = material
@@ -450,7 +474,7 @@ func _details() -> void:
 		multi.set_instance_transform(i, Transform3D(tilt, pos + Vector3(0, 0.4, 0)))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = multi
-	node.material_override = _blades(Color(0.42, 0.68, 0.24), height)
+	node.material_override = _blades(look.tuft, height)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	# Landmarks: mushrooms, pebbles and a dropped bottle cap.
@@ -477,7 +501,7 @@ func _beyond_the_fence() -> void:
 	# A house to the south-east and some trees, so the yard feels like a yard.
 	var wall := Color(0.95, 0.9, 0.78)
 	S.dress(S.box(self, Vector3(60, 44, 20), wall, Vector3(45, 22, 127)), "clay")
-	var roof := S.dress(S.box(self, Vector3(66, 5, 30), Color(0.62, 0.28, 0.22), Vector3(45, 46, 125)), "clay")
+	var roof := S.dress(S.box(self, Vector3(66, 5, 30), _snowy(Color(0.62, 0.28, 0.22), 1.3), Vector3(45, 46, 125)), "clay")
 	roof.rotation.x = -0.18
 	for x in [28, 48, 66]:
 		S.box(self, Vector3(9, 11, 0.5), Color(1.0, 0.62, 0.25), Vector3(x, 26, 116.8), 0.8)  # lamps on at dusk
@@ -486,4 +510,4 @@ func _beyond_the_fence() -> void:
 		S.dress(S.cylinder(self, 3.0, 24.0, Color(0.45, 0.3, 0.18), spot + Vector3(0, 12, 0)), "wood")
 		for k in 5:
 			var a := k * TAU / 5.0
-			S.dress(S.ball(self, Vector3.ONE * 19.0, Color(0.24, 0.5, 0.2).lightened(k * 0.025), spot + Vector3(cos(a) * 7, 27 + (k % 2) * 5, sin(a) * 7)), "canopy")
+			S.dress(S.ball(self, Vector3.ONE * 19.0, look.trees[int(absf(spot.x + spot.z)) % look.trees.size()].lightened(k * 0.025), spot + Vector3(cos(a) * 7, 27 + (k % 2) * 5, sin(a) * 7)), "canopy")

@@ -126,16 +126,16 @@ const DIFFICULTY := {
 const BOSS_ORDER := ["winter", "autumn", "dog", "mower"]
 const BOSSES := {
 	"winter": {"name": "Winter Storm Spirit", "health": 8.0, "speed": 5.0, "damage": 7.0,
-		"minions": ["snowflea", "icemite"], "weak": ["Ice crown", "Ice heart"],
+		"season": "winter", "minions": ["snowflea", "icemite"], "weak": ["Ice crown", "Ice heart"],
 		"forecast": "A storm is on the way. Frost is creeping in."},
 	"autumn": {"name": "Autumn Wraith", "health": 7.0, "speed": 8.0, "damage": 6.0,
-		"minions": ["weevil", "leafcutter"], "weak": ["Acorn mask", "Lantern core"],
+		"season": "autumn", "minions": ["weevil", "leafcutter"], "weak": ["Acorn mask", "Lantern core"],
 		"forecast": "The leaves are turning. Something rustles."},
 	"dog": {"name": "The Big Dog", "health": 9.0, "speed": 7.0, "damage": 7.0,
-		"minions": ["flea", "tick"], "weak": ["Front paws", "Collar"],
+		"season": "summer", "minions": ["flea", "tick"], "weak": ["Front paws", "Collar"],
 		"forecast": "Something is barking next door."},
 	"mower": {"name": "The Lawnmower", "health": 10.0, "speed": 4.0, "damage": 9.0,
-		"minions": ["angryant", "crawler"], "weak": ["Engine cover", "Fuel cap"],
+		"season": "spring", "minions": ["angryant", "crawler"], "weak": ["Engine cover", "Fuel cap"],
 		"forecast": "Someone is pulling the starter cord."},
 }
 

@@ -47,6 +47,17 @@ A large backyard seen from a bug's size, 200 bug lengths across. Crossing it tak
 - **Breakables** drop a stat patch or a power-up. Tough ones show the badge of the stat that breaks them: with none of it they take about 7 times as many hits as with a full bar. They always drop a power-up and two patches of that stat.
 - **Falling in the pond** flings a bug back to the shore. Nobody gets hurt.
 
+## Seasons
+
+The boss is picked before the yard is built, and it sets the season: sky, light, lawn, trees, flowers, what drifts through the air, and a landmark between the Sandbox and the Picnic Table.
+
+| Season | Boss | Landmark to climb | Also |
+|---|---|---|---|
+| Spring | The Lawnmower | Cherry blossom tree, up its boughs | Falling petals, painted eggs |
+| Summer | The Big Dog | Paddling pool: bounce off the water onto the rubber duck | Beach umbrella, towel, beach ball |
+| Autumn | Autumn Wraith | Giant jack-o'-lantern, up a stack of pumpkins | Falling leaves, small jack-o'-lanterns, ghosts, gravestones |
+| Winter | Winter Storm Spirit | Snowman, up a pile of presents | Snow, Christmas lights, candy canes; the pond is frozen and can be walked on |
+
 ## Bosses (draft)
 
 Each game picks one boss at random and never repeats the last one.

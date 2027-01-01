@@ -483,6 +483,10 @@ func _bounce() -> void:
 			game.sfx.play("boing")
 			pad.rumble(0.3, 0.15)
 			Fx.ring(get_parent(), position, 2.4, Color(1.0, 0.75, 0.3), 0.35)
+			if spring.get("wet", false):
+				game.sfx.play("splash")
+				Fx.burst(get_parent(), position, Color(0.6, 0.9, 1.0), 12, 2.5)
+				return
 			var cap: Node3D = spring.cap
 			cap.scale = Vector3(4.6, 0.8, 4.6)
 			cap.create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT).tween_property(cap, "scale", Vector3(4.0, 1.5, 4.0), 0.7)

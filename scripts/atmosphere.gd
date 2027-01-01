@@ -11,10 +11,13 @@ const INK := preload("res://shaders/ink.gdshader")
 const DUSK_HAZE := Color(0.50, 0.40, 0.50)
 
 
+var look := {}  # a season from Seasons.LOOKS, or empty for a plain afternoon
+
+
 func _ready() -> void:
 	_key_light()
 	var world := WorldEnvironment.new()
-	world.environment = environment()
+	world.environment = environment(look)
 	add_child(world)
 	if S.comic:
 		add_child(ink_lines())
@@ -32,6 +35,10 @@ func _key_light() -> void:
 		sun.rotation_degrees = Vector3(-42, -140, 0)
 		sun.light_color = Color(1.0, 0.9, 0.74)
 		sun.light_energy = 1.75
+		if look.has("sun"):
+			sun.light_color = look.sun
+			if look.snow > 0.0:
+				sun.light_energy = 1.35  # snow is bright enough already
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.07
 	sun.shadow_normal_bias = 2.0
@@ -65,7 +72,7 @@ static func ink_lines() -> MeshInstance3D:
 	return quad
 
 
-static func environment() -> Environment:
+static func environment(look := {}) -> Environment:
 	var paint := ShaderMaterial.new()
 	paint.shader = SKY
 	paint.set_shader_parameter("noise_map", S.noise_map())
@@ -109,22 +116,26 @@ static func environment() -> Environment:
 	env.glow_intensity = 0.9
 	env.glow_strength = 1.0
 	if S.comic:
-		_comic(env, paint)
+		_comic(env, paint, look)
 	return env
 
 
-static func _comic(env: Environment, paint: ShaderMaterial) -> void:
+static func _comic(env: Environment, paint: ShaderMaterial, look: Dictionary) -> void:
 	var tints := {"zenith": Color(0.1, 0.33, 0.78), "middle": Color(0.3, 0.6, 0.95), "horizon": Color(0.78, 0.85, 0.95),
 		"afterglow": Color(1.0, 0.8, 0.55), "ground": Color(0.3, 0.36, 0.42)}
+	if look.has("sky"):
+		var names := ["zenith", "middle", "horizon", "afterglow"]
+		for i in 4:
+			tints[names[i]] = look.sky[i]
 	for tint in tints:
 		paint.set_shader_parameter(tint, tints[tint])
 	paint.set_shader_parameter("comic", 1.0)
 	# Shadows are a color, not a darkness.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.58, 0.58, 0.95)
+	env.ambient_light_color = look.get("shade", Color(0.58, 0.58, 0.95))
 	env.ambient_light_energy = 0.9
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.fog_light_color = Color(0.62, 0.74, 0.95)
+	env.fog_light_color = look.get("haze", Color(0.62, 0.74, 0.95))
 	env.fog_density = 0.0028
 	env.fog_sun_scatter = 0.0
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC

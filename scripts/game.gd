@@ -27,6 +27,7 @@ var players: Array = []
 var enemies: Array = []
 var boss = null
 var boss_id := ""
+var next_boss := ""  # set by the tests, or --boss=, to choose one
 var last_boss := ""
 var sfx: Node
 var menus: CanvasLayer
@@ -77,6 +78,8 @@ func _ready() -> void:
 	_new_world()
 	to_title()
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--boss="):
+			next_boss = arg.trim_prefix("--boss=")
 		if arg.begins_with("--prep="):
 			prep_seconds = int(arg.trim_prefix("--prep="))
 
@@ -89,6 +92,7 @@ func _new_world() -> void:
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	yard = Backyard.new()
+	yard.season = Data.BOSSES[boss_id].season if boss_id != "" else Data.BOSSES[Data.BOSS_ORDER.pick_random()].season
 	world.add_child(yard)
 	Fx.yard = yard
 	players = []
@@ -144,6 +148,7 @@ func try_start() -> void:
 
 func start_match(picks: Array, tutorial := false) -> void:
 	_clear_screens()
+	boss_id = _pick_boss()  # first, as it decides the season
 	_new_world()
 	menus.show_screen("")
 	state = "tutorial" if tutorial else "prep"
@@ -156,7 +161,6 @@ func start_match(picks: Array, tutorial := false) -> void:
 		world.add_child(p)
 		players.append(p)
 	_build_split_screen()
-	boss_id = _pick_boss()
 	time_left = prep_seconds
 	clock = 0.0
 	wave = 0
@@ -186,6 +190,8 @@ func start_match(picks: Array, tutorial := false) -> void:
 
 
 func _pick_boss() -> String:
+	if next_boss != "":
+		return next_boss
 	var choices: Array = Data.BOSS_ORDER.filter(func(b: String) -> bool: return b != last_boss)
 	last_boss = choices.pick_random()
 	return last_boss

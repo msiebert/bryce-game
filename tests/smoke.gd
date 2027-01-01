@@ -43,6 +43,7 @@ func _run() -> void:
 		await _bosses()
 	if part in ["all", "rules"]:
 		await _moves()
+		await _seasons()
 		game.to_title()
 		await frames(2)
 		_sounds()
@@ -57,6 +58,7 @@ func _run() -> void:
 
 ## Jumping, and solid things to jump over or walk round.
 func _moves() -> void:
+	game.next_boss = "dog"  # summer, with the pond unfrozen
 	game.start_match([{"bug": "mantis", "shared": 0}, {"bug": "stag", "shared": 0}])
 	game.event_timer = 999.0
 	game.wave_timer = 999.0
@@ -193,21 +195,45 @@ func _heights(p) -> void:
 		check(reached, "%s can be climbed (got to %s)" % [place, p.position])
 	game.pads[0].scripted = {}
 	game.pads[0].scripted_move = Vector2.ZERO
-	check(game.yard.routes.size() >= 10, "there are ten ways up")
+	check(game.yard.routes.size() >= 11, "there are eleven ways up")
 	for spring in game.yard.springs:
-		p.position = spring.at + Vector3(0, 2.5, 0)
+		p.position = spring.at + Vector3(4.5 if spring.get("wet", false) else 0.0, 2.5, 0)
 		p.fall = 0.0
+		p.knock = Vector3.ZERO
 		var top := 0.0
 		for i in 60:
 			await physics_frame
 			top = maxf(top, p.position.y)
 		check(top > 8.0, "a springy mushroom throws a bug up (%.1f)" % top)
+	if game.yard.frozen():
+		p.position = Vector3(-46, 0, 14)
+		p.fall = 0.0
+		await frames(60)
+		check(p.position.distance_to(Vector3(-46, 0, 14)) < 1.0, "the frozen pond holds a bug")
+		return
 	# Bugs can't stay in the pond.
 	p.position = Vector3(-46, 7.0, 14)
 	p.knock = Vector3.ZERO
 	p.position.x += 3.0
 	await frames(200)
 	check(game.yard.shore(p.position) == Vector3.ZERO, "the pond throws a bug back to the shore")
+
+
+## Each boss brings its season, and every season's yard can be climbed.
+func _seasons() -> void:
+	var wanted := {"winter": "winter", "autumn": "autumn", "dog": "summer", "mower": "spring"}
+	for boss in wanted:
+		game.next_boss = boss
+		game.start_match([{"bug": "rhino", "shared": 0}])
+		check(game.boss_id == boss and game.yard.season == wanted[boss], "%s comes in %s" % [boss, wanted[boss]])
+		game.time_left = 9999.0
+		await frames(5)
+		for e in game.enemies.duplicate():
+			e.queue_free()
+		game.enemies.clear()
+		game.ambient_timer = 9999.0
+		await _heights(game.players[0])
+	game.next_boss = ""
 
 
 ## Tough things break, and break sooner with more of their stat.
