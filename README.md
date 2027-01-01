@@ -64,3 +64,11 @@ Every sound is built in code from materials such as shell, wood, water, wings an
 ```
 godot --headless --path . --script res://tools/make_sounds.gd
 ```
+
+## Music
+
+Each season has a track in two layers, calm and battle, written out in `tools/score.gd` and played by the instruments in `tools/band.gd`. After changing one, remake it:
+
+```
+godot --headless --path . --script res://tools/make_music.gd -- spring
+```

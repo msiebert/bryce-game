@@ -6,7 +6,7 @@ const Motion = preload("res://scripts/motion.gd")
 const LETTERS := preload("res://shaders/comic_text.gdshader")
 
 const LEFT := 110.0
-const ROW := Vector2(430, 46)
+const ROW := Vector2(430, 43)
 # Who is on the cover: where they stand, which way they face, and their size.
 const CAST := [
 	["mantis", Vector3(0.45, 0, -0.9), 0.35, 1.25],
@@ -88,11 +88,11 @@ func _draw() -> void:
 	var items: Array = menus._items()
 	for i in items.size():
 		var chosen: bool = i == menus.cursor
-		var at := Vector2(LEFT + (16.0 if chosen else 0.0), 418 + i * (ROW.y + 9))
+		var at := Vector2(LEFT + (16.0 if chosen else 0.0), 414 + i * (ROW.y + 7))
 		_slab(at + Vector2(5, 5), ROW, UI.INK)
 		_slab(at, ROW, UI.ACCENT if chosen else Color(0.13, 0.17, 0.27))
 		_edge(at, ROW, UI.INK, 3.0)
-		var words := at + Vector2(30, 32)
+		var words := at + Vector2(30, 31)
 		if chosen:
 			draw_string(UI.HUD_FONT, words, items[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UI.INK)
 		else:

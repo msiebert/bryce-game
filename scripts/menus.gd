@@ -49,13 +49,13 @@ func _process(_delta: float) -> void:
 func _items() -> Array:
 	match screen:
 		"title":
-			return ["Play", "Tutorial", "Gathering time: %d minute%s" % [game.prep_seconds / 60, "" if game.prep_seconds == 60 else "s"], "Difficulty: %s" % Data.DIFFICULTY[game.difficulty].name, "Volume: %d%%" % int(round(game.sfx.volume * 100)), "Look: %s" % ("Comic" if S.comic else "Realistic"), "Quit"]
+			return ["Play", "Tutorial", "Gathering time: %d minute%s" % [game.prep_seconds / 60, "" if game.prep_seconds == 60 else "s"], "Difficulty: %s" % Data.DIFFICULTY[game.difficulty].name, "Sounds: %d%%" % int(round(game.sfx.volume * 100)), "Music: %d%%" % int(round(game.music.volume * 100)), "Look: %s" % ("Comic" if S.comic else "Realistic"), "Quit"]
 		"pause":
 			var items := ["Resume",
 				"Camera speed: %d%%" % int(round(pauser.sensitivity * 100)),
 				"Invert camera up/down: %s" % ("on" if pauser.invert_y else "off"),
 				"Vibration: %s" % ("on" if pauser.vibration else "off"),
-				"Volume: %d%%" % int(round(game.sfx.volume * 100))]
+				"Sounds: %d%%" % int(round(game.sfx.volume * 100)), "Music: %d%%" % int(round(game.music.volume * 100))]
 			if game.state == "tutorial":
 				items.append("Finish tutorial")
 			items.append("Quit to title")
@@ -97,8 +97,10 @@ func _adjust(item: String, turn: int) -> void:
 		game.prep_seconds = _step([60, 300, 360, 420], game.prep_seconds, turn)
 	elif item.begins_with("Difficulty"):
 		game.difficulty = _step(Data.DIFFICULTY_ORDER, game.difficulty, turn)
-	elif item.begins_with("Volume"):
+	elif item.begins_with("Sounds"):
 		game.sfx.volume = clampf(game.sfx.volume + turn * 0.1, 0.0, 1.0)
+	elif item.begins_with("Music"):
+		game.music.volume = clampf(game.music.volume + turn * 0.1, 0.0, 1.0)
 	elif item.begins_with("Look"):
 		S.set_comic(not S.comic)
 		game.restyle()
