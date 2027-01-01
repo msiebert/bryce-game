@@ -99,7 +99,7 @@ func rumble(strength: float, seconds: float) -> void:
 
 func label(action: String) -> String:
 	if device == KEYBOARD:
-		return {"basic": "J", "a1": "K", "a2": "L", "shared": "U", "ult": "I", "dodge": "Shift", "jump": "Space",
+		return {"basic": "J", "a1": "K", "a2": "L", "shared": "U", "ult": "I", "dodge": "Shift", "jump": "Space", "prev": "Z", "next": "C",
 			"interact": "E", "power": "Q", "confirm": "Enter", "back": "Backspace", "start": "Esc"}.get(action, action)
-	return {"basic": "X", "a1": "RB", "a2": "LB", "shared": "RT", "ult": "Y", "dodge": "B", "jump": "A",
+	return {"basic": "X", "a1": "RB", "a2": "LB", "shared": "RT", "ult": "Y", "dodge": "B", "jump": "A", "prev": "LB", "next": "RB",
 		"interact": "A", "power": "LT", "confirm": "A", "back": "B", "start": "Start"}.get(action, action)

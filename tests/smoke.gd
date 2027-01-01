@@ -173,8 +173,21 @@ func _menus() -> void:
 	# Menus by controller: title -> select -> everyone ready -> match.
 	await _tap(0, "confirm")
 	check(game.state == "select", "Play opens character select")
+	var first: String = game.menus.picks[0].bug
+	await _tap(0, "right")
+	check(game.menus.picks[0].bug != first, "right picks another bug")
+	await _tap(0, "next")
+	check(game.menus.picks[0].look == 1, "RB reads the next move")
+	await _tap(0, "confirm")
+	check(game.menus.picks[0].step == 1 and not game.menus.picks[0].ready, "choosing a bug leads to the extra move")
+	await _tap(0, "right")
+	check(game.menus.picks[0].shared == 1, "right picks another extra move")
+	await _tap(0, "back")
+	check(game.state == "select" and game.menus.picks[0].step == 0, "B goes back to the bugs")
 	for i in 4:
 		await _tap(i, "confirm")
+		await _tap(i, "confirm")
+	check(game.players.size() == 4 and game.players[0].ability_list[2].name == Data.SHARED[1].name, "the extra move comes into the match")
 	check(game.state == "prep", "match starts when all are ready")
 	check(game.players.size() == 4, "four bugs spawn")
 

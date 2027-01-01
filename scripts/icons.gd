@@ -62,6 +62,7 @@ const ART := {
 	"eagle": '<path d="M2 32 C14 12 50 12 62 32 C50 52 14 52 2 32 Z M32 18 A14 14 0 1 0 32 46 A14 14 0 1 0 32 18 Z" fill-rule="evenodd"/><circle cx="32" cy="32" r="8"/>',
 	"airlift": '<path d="M32 3 L48 21 H39 V38 H25 V21 H16 Z"/><path d="M3 30 C12 30 19 36 21 46 C12 47 5 41 3 30 Z M61 30 C52 30 45 36 43 46 C52 47 59 41 61 30 Z"/><circle cx="32" cy="52" r="9"/>',
 	"whirl": '<path d="M6 6 H58 L52 15 H12 Z M15 19 H50 L45 28 H20 Z M22 32 H46 L40 41 H25 Z M27 45 H40 L34 61 Z"/>',
+	"boost": '<path d="M32 4 L58 28 V42 L32 18 L6 42 V28 Z M32 26 L58 50 V62 L32 39 L6 62 V50 Z"/>',
 	# --- shared moves ---
 	"pebble": '<path d="M26 20 L46 14 L60 28 L56 46 L36 52 L20 40 Z"/><path d="M3 20 H18 V25 H3 Z M0 32 H13 V37 H0 Z M3 44 H18 V49 H3 Z"/>',
 	"wind": '<path d="M22 4 H42 V22 H60 V42 H42 V60 H22 V42 H4 V22 H22 Z"/>',

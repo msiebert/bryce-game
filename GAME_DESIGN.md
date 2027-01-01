@@ -119,7 +119,7 @@ The game should have a tutorial, and it shouldn't be too long. It teaches the co
 
 ## Menus and polish
 
-- **Character select:** shows each bug's stat bars.
+- **Character select:** two steps. Pick a bug (3D model, class and stat bars, reading one move at a time), then pick the extra move.
 - **Pause menu:** includes controller settings.
 - **Feedback:** simple sound effects and hit feedback, so combat doesn't feel flat.
 

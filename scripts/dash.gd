@@ -1,18 +1,8 @@
-extends Control
+extends "res://scripts/drawn.gd"
 ## The bottom of a player's screen: portrait, health and stats on the left, the
 ## ultimate in the middle, abilities and saved power-ups on the right. Drawn by
 ## hand so every box can share the same slant.
 
-const Data = preload("res://scripts/data.gd")
-const UI = preload("res://scripts/ui.gd")
-const Icons = preload("res://scripts/icons.gd")
-const Models = preload("res://scripts/models.gd")
-
-const SLANT := 0.2  # how far boxes lean, matching the lettering
-const DARK := Color(0.05, 0.07, 0.11, 0.72)
-const READY := Color(0.93, 0.96, 1.0, 0.24)
-const DIM := Color(1, 1, 1, 0.3)
-const GOLD := Color(1.0, 0.8, 0.2)
 const SEGMENT := 25.0  # health per block
 const POP := 0.9  # seconds a picked-up stat stays lit
 
@@ -28,39 +18,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_trail = player.hp
-	_make_portrait()
-
-
-## A small picture of the player's own bug, taken once.
-func _make_portrait() -> void:
-	_face = SubViewport.new()
-	_face.size = Vector2i(192, 192)
-	_face.own_world_3d = true
-	_face.transparent_bg = true
-	_face.msaa_3d = Viewport.MSAA_4X
-	_face.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_face = portrait(player.bug_id)
 	add_child(_face)
-	var bug := Models.bug(player.bug_id)
-	bug.rotation.y = PI - 0.6
-	_face.add_child(bug)
-	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(-0.7, 0.5, 0)
-	sun.light_energy = 1.6
-	_face.add_child(sun)
-	var around := WorldEnvironment.new()
-	around.environment = Environment.new()
-	around.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	around.environment.ambient_light_color = Color(0.75, 0.82, 1.0)
-	around.environment.ambient_light_energy = 0.8
-	_face.add_child(around)
-	var heads: Array = bug.get_meta("heads")
-	var aim: Vector3 = bug.basis * heads[0].position if not heads.is_empty() else Vector3(0, 1, 0)
-	var camera := Camera3D.new()
-	camera.fov = 30.0
-	camera.position = aim + Vector3(0, 0.5, 3.6)
-	_face.add_child(camera)
-	camera.look_at_from_position(camera.position, aim + Vector3(0, 0.02, 0))
-	camera.current = true
 
 
 func _process(delta: float) -> void:
@@ -83,52 +42,6 @@ func _draw() -> void:
 	_draw_abilities()
 	_draw_powerups()
 	_draw_friends()
-
-
-# --- pieces ---
-
-## A leaning box. `from` and `to` (0 to 1) fill only part of its height.
-func _slab(at: Vector2, box: Vector2, color: Color, from := 0.0, to := 1.0) -> void:
-	draw_colored_polygon(_corners(at, box, from, to), color)
-
-
-func _corners(at: Vector2, box: Vector2, from := 0.0, to := 1.0) -> PackedVector2Array:
-	var low := at.y + box.y * (1.0 - from)
-	var high := at.y + box.y * (1.0 - to)
-	var left := at.x + box.y * SLANT * from
-	var left_up := at.x + box.y * SLANT * to
-	return PackedVector2Array([Vector2(left_up, high), Vector2(left_up + box.x, high), Vector2(left + box.x, low), Vector2(left, low)])
-
-
-func _edge(at: Vector2, box: Vector2, color: Color, width := 2.0) -> void:
-	var line := _corners(at, box)
-	line.append(line[0])
-	draw_polyline(line, color, width, true)
-
-
-func _write(text: String, at: Vector2, text_size: int, color := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	if align == HORIZONTAL_ALIGNMENT_CENTER:
-		at.x -= width / 2.0
-	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
-		at.x -= width
-	draw_string_outline(UI.HUD_FONT, at, text, align, width, text_size, maxi(4, text_size / 5), Color(UI.INK, 0.85 * color.a))
-	draw_string(UI.HUD_FONT, at, text, align, width, text_size, color)
-
-
-func _wide(text: String, text_size: int) -> float:
-	return UI.HUD_FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
-
-
-func _icon(id: String, middle: Vector2, across: float, color := Color.WHITE) -> void:
-	var box := Rect2(middle - Vector2.ONE * across / 2.0, Vector2.ONE * across)
-	draw_texture_rect(Icons.icon(id), box, false, color)
-
-
-## The button to press, on a little white key.
-func _key(text: String, middle: Vector2) -> void:
-	var wide := maxf(22.0, _wide(text, 15) + 12.0)
-	_slab(middle - Vector2(wide / 2.0 + 2.0, 9), Vector2(wide, 18), Color(0.95, 0.97, 1.0, 0.92))
-	draw_string(UI.HUD_FONT, middle + Vector2(-wide / 2.0, 5.5), text, HORIZONTAL_ALIGNMENT_CENTER, wide, 15, UI.INK)
 
 
 # --- left: who you are and how you're doing ---

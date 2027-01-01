@@ -3,13 +3,13 @@ extends CanvasLayer
 
 const Data = preload("res://scripts/data.gd")
 const UI = preload("res://scripts/ui.gd")
-const Icons = preload("res://scripts/icons.gd")
+const Select = preload("res://scripts/select.gd")
 
 var game: Node
 var screen := ""
 var root: Control
 var cursor := 0
-var picks := []  # per joined pad: {bug, shared, ready}
+var picks := []  # per joined pad: {bug, shared, ready, step: 0 bug or 1 extra move, look: move being read}
 var pauser
 var _dirty := true
 
@@ -25,12 +25,12 @@ func show_screen(name: String) -> void:
 	_dirty = true
 	if name == "select":
 		picks.clear()
-		for i in game.pads.size():
-			picks.append({"bug": Data.BUG_ORDER[[4, 0, 6, 9][i]], "shared": 0, "ready": false})
+		for pad in game.pads:
+			add_pick()
 
 
 func add_pick() -> void:
-	picks.append({"bug": Data.BUG_ORDER[[4, 0, 6, 9][picks.size()]], "shared": 0, "ready": false})
+	picks.append({"bug": Data.BUG_ORDER[[4, 0, 6, 9][picks.size()]], "shared": 0, "ready": false, "step": 0, "look": 0})
 	_dirty = true
 
 
@@ -137,46 +137,45 @@ func _handle_select(pad, index: int) -> void:
 	if pad.pressed("back"):
 		if pick.ready:
 			pick.ready = false
-			_dirty = true
+		elif pick.step == 1:
+			pick.step = 0
 		else:
 			game.to_title()
+			return
+		game.sfx.play("move")
 		return
 	if pick.ready:
 		if pad.pressed("start"):
 			game.try_start()
 		return
-	var at: int = Data.BUG_ORDER.find(pick.bug)
-	var moved := false
-	# The grid is 3 wide (bugs of one role) and 4 tall.
-	if pad.pressed("left"):
-		at = at - at % 3 + posmod(at % 3 - 1, 3)
-		moved = true
-	if pad.pressed("right"):
-		at = at - at % 3 + posmod(at % 3 + 1, 3)
-		moved = true
-	if pad.pressed("up"):
-		at = posmod(at - 3, 12)
-		moved = true
-	if pad.pressed("down"):
-		at = posmod(at + 3, 12)
-		moved = true
-	if moved:
-		pick.bug = Data.BUG_ORDER[at]
-		game.sfx.play("move")
-		_dirty = true
-	var turn := int(pad.pressed("next")) - int(pad.pressed("prev"))
+	var turn := int(pad.pressed("right")) - int(pad.pressed("left"))
+	var look := int(pad.pressed("next")) - int(pad.pressed("prev"))
+	if pick.step == 1:
+		if turn + look != 0:
+			pick.shared = posmod(pick.shared + signi(turn + look), Data.SHARED.size())
+			game.sfx.play("move")
+		if pad.pressed("confirm"):
+			pick.ready = true
+			game.sfx.play("ok")
+			game.try_start()
+		return
+	# Left and right go through every bug; up and down jump to another class.
+	turn += 3 * (int(pad.pressed("down")) - int(pad.pressed("up")))
 	if turn != 0:
-		pick.shared = posmod(pick.shared + turn, Data.SHARED.size())
+		pick.bug = Data.BUG_ORDER[posmod(Data.BUG_ORDER.find(pick.bug) + turn, Data.BUG_ORDER.size())]
+		pick.look = 0
 		game.sfx.play("move")
-		_dirty = true
+	elif look != 0:
+		pick.look = posmod(pick.look + look, 3)
+		game.sfx.play("move")
 	if pad.pressed("confirm"):
-		pick.ready = true
+		pick.step = 1
 		game.sfx.play("ok")
-		_dirty = true
-		game.try_start()
 
 
 func _build() -> void:
+	if root is Control and screen == "select" and root.get_child_count() > 0 and root.get_child(0) is Select:
+		return
 	if root:
 		root.queue_free()
 	root = Control.new()
@@ -186,7 +185,11 @@ func _build() -> void:
 		"title":
 			_build_title()
 		"select":
-			_build_select()
+			# Draws itself from `picks`, so it needs no rebuilding.
+			var select := Select.new()
+			select.menus = self
+			root.add_child(select)
+			UI.full(select)
 		"pause":
 			_build_list("Paused  (P%d)" % (game.pads.find(pauser) + 1), "Up/down to choose, left/right to change")
 		"results":
@@ -223,88 +226,6 @@ func _build_list(title: String, hint: String) -> void:
 	UI.label(column, title, 44, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 12)
 	_menu_rows(column)
 	UI.label(column, hint, 18, UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER, 6)
-
-
-func _stat(parent: Node, title: String, value: float, color: Color, art: String) -> void:
-	var line := UI.row(parent, 6)
-	Icons.picture(line, Icons.icon(art), 18, color)
-	var l := UI.label(line, title, 14, UI.SOFT)
-	l.custom_minimum_size = Vector2(58, 0)
-	var b := UI.bar(line, color, 10)
-	b.max_value = 10.0
-	b.value = value
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var n := UI.label(line, str(value).trim_suffix(".0"), 14)
-	n.custom_minimum_size = Vector2(28, 0)
-
-
-func _build_select() -> void:
-	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.07, 0.1, 0.62)
-	UI.full(shade)
-	root.add_child(shade)
-	var column := UI.column(root, 8)
-	UI.place(column, Vector2(0.5, 0), Vector2(0, 10))
-	UI.label(column, "TUTORIAL - choose your bug" if game.tutorial_pending else "Choose your bug", 32, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 8)
-
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 6)
-	column.add_child(grid)
-	# One column per role, three bugs each.
-	for row in 3:
-		for role in 4:
-			var id: String = Data.BUG_ORDER[role * 3 + row]
-			var info: Dictionary = Data.BUGS[id]
-			var who := []
-			var border := Color.TRANSPARENT
-			for i in picks.size():
-				if picks[i].bug == id:
-					who.append("P%d%s" % [i + 1, " ok" if picks[i].ready else ""])
-					border = Data.PLAYER_COLORS[i]
-			var box := UI.panel(grid, UI.PANEL, border)
-			box.custom_minimum_size = Vector2(240, 50)
-			var inner := UI.column(box, 0)
-			UI.label(inner, info.name, 18, Data.ROLES[info.role].color, HORIZONTAL_ALIGNMENT_CENTER)
-			UI.label(inner, "  ".join(who) if not who.is_empty() else Data.ROLES[info.role].name, 13, Color.WHITE if not who.is_empty() else UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER)
-
-	var cards := UI.row(column, 10)
-	cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in 4:
-		var color: Color = Data.PLAYER_COLORS[i]
-		var card := UI.panel(cards, UI.PANEL, color if i < picks.size() else Color(1, 1, 1, 0.15))
-		card.custom_minimum_size = Vector2(365, 392)
-		var inner := UI.column(card, 3)
-		if i >= picks.size():
-			UI.label(inner, "P%d\n\nPress A or Enter\nto join" % (i + 1), 20, UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER)
-			continue
-		var pick: Dictionary = picks[i]
-		var info: Dictionary = Data.BUGS[pick.bug]
-		var pad = game.pads[i]
-		UI.label(inner, "P%d  %s" % [i + 1, info.name], 22, color.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER)
-		UI.label(inner, Data.ROLES[info.role].name, 15, Data.ROLES[info.role].color, HORIZONTAL_ALIGNMENT_CENTER)
-		_stat(inner, "Health", info.health, Color(0.4, 0.85, 0.4), "stat_heart")
-		_stat(inner, "Speed", info.speed, Color(0.4, 0.75, 1.0), "stat_wing")
-		_stat(inner, "Damage", info.damage, Color(1.0, 0.5, 0.35), "stat_cap")
-		if info.help > 0.0:
-			_stat(inner, "Healing" if info.role == "healer" else "Support", info.help, Color(0.85, 0.65, 1.0), "nectar")
-		else:
-			UI.label(inner, " ", 14)
-		var list := [["a1", info.abilities[0]], ["a2", info.abilities[1]], ["shared", Data.SHARED[pick.shared]], ["ult", info.abilities[2]]]
-		for entry in list:
-			var ability: Dictionary = entry[1]
-			var extra := "  < %s / %s >" % ["Z" if pad.device == -1 else "LB", "C" if pad.device == -1 else "RB"] if entry[0] == "shared" else ""
-			var heading := UI.row(inner, 6)
-			Icons.picture(heading, Icons.icon(ability.kind), 18, UI.ACCENT)
-			UI.label(heading, "%s  %s%s" % [pad.label(entry[0]), ability.name, extra], 15, UI.ACCENT)
-			var d := UI.label(inner, ability.desc, 12, UI.SOFT)
-			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			d.custom_minimum_size = Vector2(335, 0)
-		UI.label(inner, "READY!" if pick.ready else "%s when ready" % pad.label("confirm"), 18,
-				Color(0.5, 1.0, 0.55) if pick.ready else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	UI.label(column, "Move to pick a bug, then confirm. The match starts when everyone is ready.", 16, UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
 
 func _build_results() -> void:
