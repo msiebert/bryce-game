@@ -273,6 +273,42 @@ func step_boss(delta: float, id: String, speed: float, act: int, wind: float, af
 				tail.rotation = Vector3(0.1 * sin(time * 3.0), sin(time * (16.0 if act >= 0 else 8.0)) * 0.55, 0)
 			for paw in model.get_meta("paws", []):
 				paw[0].transform = paw[1].transform * Transform3D(Basis.IDENTITY, paw[2])
+		"chicken":
+			var stormy := act == 2 and (after < 0.0 or after < 0.6)
+			for i in legs.size():
+				var beat := stride * 2.2 + (PI if i == 1 else 0.0)
+				legs[i].rotation.x = lerpf(legs[i].rotation.x, sin(beat) * 0.6 * moving, minf(1.0, delta * 20.0))
+			spot.y = absf(sin(stride * 2.2)) * 0.3 * moving + sin(time * 2.2) * 0.05
+			turn.z = sin(stride * 2.2) * 0.07 * moving
+			for wing in arms:
+				var side := signf(wing.position.x)
+				var open := 0.06 + 0.04 * sin(time * 2.0) + 0.35 * moving * absf(sin(stride * 2.2))
+				if stormy:
+					open = up * 1.7 + (sin(time * 26.0) * 0.8 + 0.2 if after >= 0.0 else sin(time * 14.0) * 0.25 * up)
+				elif act == 0:
+					open += up * (0.9 + sin(time * 22.0) * 0.5)  # a flutter while it lays
+				elif speed > 9.0:
+					open = 1.0 + sin(time * 24.0) * 0.7
+				wing.rotation = Vector3(0, side * 0.15 * open, side * open)
+			for head in heads:
+				# The head stays put while the body catches up, as real ones do.
+				var bob := fmod(stride * 0.7, 1.0)
+				head.position.z = -1.6 + (smoothstep(0.0, 0.7, bob) - smoothstep(0.7, 1.0, bob)) * 0.55 * moving
+				head.rotation = Vector3(sin(time * 2.0) * 0.04, sin(time * 0.8) * sin(time * 2.7) * 0.4 * (1.0 - up), 0)
+				if act == 1:
+					head.rotation = Vector3(0.45 * up - 1.25 * hit, 0, 0)
+			if act == 0:
+				spot.y += up * 0.5 + absf(sin(time * 12.0)) * 0.3 * up - hit * 0.3
+				turn.x = -0.12 * up
+			elif act == 1:
+				turn.x = 0.2 * up - 0.5 * hit
+			elif act == 2:
+				turn.x = 0.22 * up
+				spot.y += up * 0.5
+			for jaw in model.get_meta("jaw", []):
+				jaw.rotation.x = -0.06 - maxf(0.0, sin(time * 7.0) * sin(time * 1.9)) * 0.4 - maxf(up, hit) * 0.35
+			for tail in tails:
+				tail.rotation = Vector3(sin(time * 2.2) * 0.05 + up * 0.25, sin(stride * 2.2) * 0.12 * moving, 0)
 		"mower":
 			var rev := 1.0 + up * 2.5
 			spot = Vector3(sin(time * 45.0) * 0.035 * rev, absf(sin(time * 38.0)) * 0.035 * rev, 0)

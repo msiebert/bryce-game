@@ -53,7 +53,7 @@ The boss is picked before the yard is built, and it sets the season: sky, light,
 
 | Season | Boss | Landmark to climb | Also |
 |---|---|---|---|
-| Spring | The Lawnmower | Cherry blossom tree, up its boughs | Falling petals, painted eggs |
+| Spring | The Lawnmower or The Mega Chicken | Cherry blossom tree, up its boughs | Falling petals, painted eggs |
 | Summer | The Big Dog | Paddling pool: bounce off the water onto the rubber duck | Beach umbrella, towel, beach ball |
 | Autumn | Autumn Wraith | Giant jack-o'-lantern, up a stack of pumpkins | Falling leaves, small jack-o'-lanterns, ghosts, gravestones |
 | Winter | Winter Storm Spirit | Snowman, up a pile of presents | Snow, Christmas lights, candy canes; the pond is frozen and can be walked on |
@@ -68,6 +68,7 @@ Each game picks one boss at random and never repeats the last one.
 | Autumn Wraith | **Leaf Cyclone**, **Vanish** into the leaves, **Acorn Drop** | Watch for rustling leaves (a Firefly's light helps), then strike |
 | The Big Dog | **Pounce**, **Dig** (flings dirt), **Big Bark** (knocks bugs back) | Break its weak points on the paws and collar, and dodge the pounces |
 | The Lawnmower | **Charge** in lines, **Suction**, **Debris Spray** | Stay out of its path; when it overheats, smash the engine cover |
+| The Mega Chicken | **Egg Drop** (some eggs hatch into chicks), **Peck! Peck! Peck!** (three lunges), **Wing Storm** (blows bugs back), and a zigzag **rampage** once it is badly hurt | Keep moving after the first peck, stand aside from the wings, and clear the chicks |
 
 Boss ratings, out of 10. Boss health should also scale with the number of players.
 
@@ -77,6 +78,7 @@ Boss ratings, out of 10. Boss health should also scale with the number of player
 | Autumn Wraith | 7 | 8 | 6 |
 | The Big Dog | 9 | 7 | 7 |
 | The Lawnmower | 10 | 4 | 9 |
+| The Mega Chicken | 8 | 8 | 7 |
 
 ## Bugs of each area
 

@@ -1,7 +1,8 @@
 extends "res://scripts/striker.gd"
-## The four bosses. Every attack shows a red warning on the ground first.
+## The five bosses. Every attack shows a red warning on the ground first.
 
 const ARENA := 22.0
+const EGG := Color(0.98, 0.93, 0.82)
 
 var attack_timer := 3.0
 var busy_time := 0.0
@@ -50,7 +51,7 @@ func setup_boss(p_game: Node, p_id: String, player_count: int) -> void:
 	pace = mode.pace
 	speed_rating = info.speed
 	power = info.damage * 6.0 * (1.0 + 0.05 * extra) * (1.0 + 0.01 * growth) * mode.damage
-	radius = 4.0 if id == "mower" or id == "dog" else 3.0
+	radius = 4.0 if id == "mower" or id == "dog" else (3.5 if id == "chicken" else 3.0)
 	model = Models.boss(id)
 	if id == "mower":
 		model.scale = Vector3.ONE * 0.8
@@ -141,7 +142,7 @@ func _swipe(delta: float) -> void:
 
 
 func body_radius() -> float:
-	return {"winter": 2.3, "autumn": 2.1, "dog": 2.7, "mower": 2.9}[id]
+	return {"winter": 2.3, "autumn": 2.1, "dog": 2.7, "mower": 2.9, "chicken": 2.3}[id]
 
 
 func body_height() -> float:
@@ -207,12 +208,12 @@ func _attack(target: Node3D) -> void:
 	var dir := Vector3(at.x - position.x, 0, at.z - position.z).normalized()
 	var pick := attack_count % 3
 	# A stuck boss can't lunge, charge or vanish; it uses an attack from where it is.
-	var moving_pick: int = {"dog": 1, "mower": 1, "autumn": 2}.get(id, -1)
+	var moving_pick: int = {"dog": 1, "mower": 1, "autumn": 2, "chicken": 1}.get(id, -1)
 	if root_time > 0.0 and pick == moving_pick:
 		pick = 0
 	act = pick
 	act_age = 0.0
-	act_wind = {"winter": [1.1, 1.4, 1.3], "autumn": [1.3, 0.9, 0.2 / pace], "dog": [1.4, 1.2, 1.1], "mower": [1.3, 1.4, 2.0]}[id][pick] * pace
+	act_wind = {"winter": [1.1, 1.4, 1.3], "autumn": [1.3, 0.9, 0.2 / pace], "dog": [1.4, 1.2, 1.1], "mower": [1.3, 1.4, 2.0], "chicken": [1.3, 0.8, 1.2]}[id][pick] * pace
 	game.sfx.play(id + "_wind")
 	match id:
 		"winter":
@@ -307,6 +308,35 @@ func _attack(target: Node3D) -> void:
 					game.sfx.play("bark")
 					Fx.ring(world, position, 13.0, Color(1, 1, 1), 0.5)
 					_circle_hit(Vector3(position.x, 0, position.z), 11.0, power * 0.7, "air", 24.0))
+		"chicken":
+			if pick == 1 and enraged:
+				_rampage(at)
+			elif pick == 1:
+				game.banner("Peck! Peck! Peck!", 1.2)
+				busy_time = 2.9
+				for i in 3:
+					_later(i * 0.95, _peck)
+			elif pick == 2:
+				game.banner("Wing Storm! Block it or get aside!", 1.3)
+				_warn_line(position, position + dir * 20.0, 10.0, 1.2)
+				busy_time = 1.7
+				for beat in 3:
+					_later(1.2 + beat * 0.2, func() -> void:
+						game.sfx.play("gust", 0.75)
+						for i in 8:
+							Fx.burst(world, position + dir * (3.0 + i * 2.2) + Vector3(0, 1.2, 0), Color(0.97, 0.94, 0.86), 2, 2.5)
+						_cone_hit(dir, 20.0, power * 0.35, 13.0))
+			else:
+				game.banner("Egg Drop!", 1.2)
+				for p in game.standing_players():
+					for lead in [0.0, 1.0]:
+						_drop(_aim(p, 1.3, lead), 2.8, 1.3, power, EGG, Vector3(1.5, 1.9, 1.5), "egg")
+				for i in 4:
+					var spot := at + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))
+					_drop(spot, 2.5, 1.6, power, EGG, Vector3(1.4, 1.8, 1.4), "egg")
+					if i < 2:
+						_later(1.7, _hatch.bind(spot))
+				busy_time = 0.8
 		"mower":
 			if pick == 1:
 				game.banner("CHARGE! Get out of the lane!", 1.3)
@@ -358,6 +388,64 @@ func _aftershock() -> void:
 		_later(0.8, func() -> void:
 			game.sfx.play("slam", 1.2)
 			_circle_hit(at, 3.0, power * 0.6, "ground", 8.0))
+
+
+## Lunges at wherever its target is now and stabs the ground there.
+func _peck() -> void:
+	var who := _target()
+	if not who:
+		return
+	var at := _aim(who, 0.8, 0.6)
+	var from := Vector3(position.x, 0, position.z)
+	var dir := (at - from).normalized()
+	rotation.y = atan2(-dir.x, -dir.z)
+	act = 1
+	act_age = 0.0
+	act_wind = 0.8 * pace
+	_warn_circle(at, 3.4, 0.8)
+	if root_time <= 0.0 and from.distance_to(at) > 5.0:
+		var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		tween.tween_property(self, "position", at - dir * 4.6, 0.6 * pace).set_trans(Tween.TRANS_SINE)
+		tween.tween_callback(_keep_in_arena)
+	_later(0.8, func() -> void:
+		game.sfx.play("peck")
+		Fx.burst(get_parent(), at + Vector3(0, 0.3, 0), Color(0.45, 0.32, 0.2), 8, 2.0)
+		_circle_hit(at, 3.4, power * 0.9, "air", 9.0))
+
+
+## Hurt and out of its mind: tears about the yard in zigzags.
+func _rampage(at: Vector3) -> void:
+	game.banner("It's lost its head! RUN!", 1.6)
+	var stops := [Vector3(position.x, 0, position.z)]
+	for i in 3:
+		var last: Vector3 = stops[-1]
+		var to: Vector3 = at if i == 0 else _aim(game.standing_players().pick_random(), 1.0 + i * 0.5, 0.5)
+		var way := (to - last).normalized()
+		if way == Vector3.ZERO:
+			way = Vector3.FORWARD
+		var flat := Vector2(last.x + way.x * 20.0, last.z + way.z * 20.0).limit_length(ARENA)
+		stops.append(Vector3(flat.x, 0, flat.y))
+	for i in 3:
+		var from: Vector3 = stops[i]
+		var end: Vector3 = stops[i + 1]
+		_later(0.01 + i * 0.35, func() -> void: _warn_line(from, end, 5.5, 1.1 + i * 0.35))
+		_later(1.1 + i * 0.7, func() -> void:
+			game.sfx.play("cluck", randf_range(1.0, 1.25))
+			rotation.y = atan2(from.x - end.x, from.z - end.z)
+			var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+			tween.tween_property(self, "position", end, 0.55 * pace)
+			_lane_hit(from, end, 3.2, power))
+	busy_time = 3.3
+
+
+## An egg that lands with somebody inside.
+func _hatch(at: Vector3) -> void:
+	if game.enemies.size() >= 3 + game.players.size() * 2:
+		return
+	var chick = game.spawn_enemy("chick", at, 1)
+	chick.motion.leap()
+	Fx.burst(get_parent(), at + Vector3(0, 0.5, 0), EGG, 10, 2.0)
+	game.sfx.play("chirp", 1.7)
 
 
 func _slam(at: Vector3, r: float, delay: float, damage: float, shout: String) -> void:

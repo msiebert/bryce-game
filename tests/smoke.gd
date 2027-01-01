@@ -226,7 +226,7 @@ func _heights(p) -> void:
 
 ## Each boss brings its season, and every season's yard can be climbed.
 func _seasons() -> void:
-	var wanted := {"winter": "winter", "autumn": "autumn", "dog": "summer", "mower": "spring"}
+	var wanted := {"winter": "winter", "autumn": "autumn", "dog": "summer", "mower": "spring", "chicken": "spring"}
 	for boss in wanted:
 		game.next_boss = boss
 		game.start_match([{"bug": "rhino", "shared": 0}])

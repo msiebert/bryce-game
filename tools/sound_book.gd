@@ -121,6 +121,11 @@ const BOOK := {
 	"bark": [2, 0.7, BIG + 1.0, "one enormous bark"],
 	"pounce": [1, 0.9, BIG, "big dog lands"],
 	"dirt": [2, 0.9, MID + 2.0, "paws throw dirt"],
+	"chicken_arrive": [1, 2.4, BIG, "buk, buk, buk, and one giant BAWK"],
+	"chicken_wind": [3, 0.8, MID, "suspicious clucking"],
+	"cluck": [3, 0.45, BIG - 1.0, "panicked squawk"],
+	"peck": [3, 0.4, BIG, "beak stabs the dirt"],
+	"egg": [4, 0.5, MID + 1.0, "egg shell cracks and splats"],
 	"mower_arrive": [1, 2.9, BIG, "cord pulled, cord pulled, engine catches"],
 	"mower_wind": [2, 1.0, MID, "engine revs"],
 	"mower_charge": [1, 1.4, BIG, "engine roars past"],
@@ -597,6 +602,31 @@ static func make(name: String, take: int) -> Synth:
 				s.air(i * 0.14, 0.17, 1700, 750, 0.6, 1.0, 0.15, 1.5, 0.3)
 				s.thump(i * 0.14, s.vary(130), 60, 0.1, 0.6)
 			s.bits(0.1, 0.75, 44, Synth.STONE, 0.5, 1.6, 0.11)
+		"chicken_arrive":
+			for i in 3:
+				_cluck(s, i * 0.3, 0.12, 0.7, 0.85 + i * 0.05)
+			_cluck(s, 1.0, 0.85, 1.4, 0.95)
+			s.air(1.2, 1.0, 1400, 500, 0.8, 0.35, 0.3, 1.0, 0.0, 9.0)
+			s.yard(0.45, 1.4)
+		"chicken_wind":
+			for i in 3:
+				_cluck(s, i * 0.2 + s.rng.randf_range(0.0, 0.05), 0.11, 0.8, s.vary(0.95, 0.1))
+			s.yard(0.2)
+		"cluck":
+			_cluck(s, 0.0, 0.08, 0.8, s.vary(1.1))
+			_cluck(s, 0.11, 0.3, 1.2, s.vary(1.25))
+			s.yard(0.25)
+		"peck":
+			s.struck(0.0, Synth.WOOD, 1.1, s.vary(0.8))
+			s.thump(0.0, 190, 55, 0.14, 1.4)
+			s.bits(0.02, 0.3, 18, Synth.STONE, 0.6, 1.8, 0.16)
+			s.air(0.0, 0.12, 2200, 700, 0.8, 0.7, 0.05)
+		"egg":
+			s.struck(0.0, Synth.SHELL, 1.0, s.vary(1.3))
+			s.bits(0.0, 0.09, 12, Synth.SHELL, 1.0, 2.2, 0.35)
+			s.thump(0.0, 220, 80, 0.1, 0.9)
+			s.air(0.02, 0.2, 800, 260, 1.0, 0.9, 0.08, 1.5, 0.3)
+			s.drops(0.05, 0.3, 10, 220, 700, 0.5, 1.4)
 		"mower_arrive":
 			for i in 2:
 				s.air(i * 0.55, 0.28, 700, 2600, 2.0, 0.6, 0.6, 1.0, 0.0, 38.0)
@@ -640,6 +670,14 @@ static func make(name: String, take: int) -> Synth:
 
 
 ## A dog's bark: a hard breathy start, pitch up then down, mouth opening.
+## A hen's voice: a nasal, rough note that flicks up and falls away.
+static func _cluck(s: Synth, at: float, secs: float, gain: float, size: float) -> void:
+	var beak := [[950.0 * size, 5.0, 1.0], [1750.0 * size, 5.0, 0.9], [3200.0, 4.0, 0.4]]
+	s.air(at, 0.02, 2600, 1400, 1.2, gain * 0.5, 0.1)
+	s.rasp(at, minf(0.06, secs * 0.4), 260 * size, 520 * size, beak, gain, 0.12, 0.2, 0.6)
+	s.rasp(at + minf(0.05, secs * 0.35), secs, 540 * size, 330 * size, beak, gain, 0.2, 0.06, 1.4, 0.7, 31.0 if secs > 0.4 else 0.0)
+
+
 static func _bark(s: Synth, at: float, gain: float, size: float) -> void:
 	s.air(at, 0.05, 1800, 900, 0.8, gain * 0.9, 0.1, 1.5)
 	s.rasp(at, 0.08, 190 * size, 330 * size, [[620.0 * size, 3.0, 1.0], [1250.0 * size, 4.0, 0.8], [2700.0, 4.0, 0.4]], gain, 0.22, 0.15, 0.6)

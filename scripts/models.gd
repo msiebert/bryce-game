@@ -450,6 +450,9 @@ static func minion(id: String, color: Color, size: float) -> Node3D:
 	if id in CRITTERS:
 		_critter(root, body, id, color)
 		return root
+	if id == "chick":
+		_chick(root, body, color)
+		return root
 	if id == "wasp":
 		body.scale *= 0.72
 		_stinger(root, body, "wasp", color, 0.8)
@@ -778,6 +781,8 @@ static func boss(id: String) -> Node3D:
 			weak = _dog(root)
 		"mower":
 			weak = _mower(root)
+		"chicken":
+			weak = _chicken(root)
 	root.set_meta("weak", weak)
 	return root
 
@@ -964,6 +969,109 @@ static func _dog(root: Node3D) -> Array:
 		m.body([Vector3(0, -0.2, -0.3), Vector3(0, 0.6, 0.7), Vector3(0, 1.8, 1.2), Vector3(0, 2.8, 0.9), Vector3(0, 3.1, 0.6)], [Vector2(0.4, 0.4), Vector2(0.42, 0.42), Vector2(0.45, 0.45), Vector2(0.28, 0.28), Vector2(0.03, 0.03)], fur, NONE, 0, 12)
 		m.fuzz(Vector3(0, 1.5, 0.95), Vector3(0.9, 3.0, 1.1), cream, 80, 0.45, 0.06))
 	return [paws, collar]
+
+
+static func _chicken(root: Node3D) -> Array:
+	var white := Color(1.0, 0.9, 0.7)
+	var tan := Color(0.8, 0.5, 0.22)
+	var red := Color(0.85, 0.07, 0.07)
+	var horn := Color(0.98, 0.64, 0.12)
+	Sculpt.part(root, "chicken_body", "fur", Vector3.ZERO, func(m) -> void:
+		# A deep round breast, rising to the neck in front and the tail behind.
+		m.body([Vector3(0, 4.3, -2.3), Vector3(0, 4.2, -1.7), Vector3(0, 4.1, -0.5), Vector3(0, 4.4, 1.0), Vector3(0, 5.1, 2.3), Vector3(0, 5.6, 2.9)],
+				[Vector2(0.5, 0.6), Vector2(1.5, 1.5), Vector2(2.05, 1.95), Vector2(1.75, 1.6), Vector2(0.95, 0.9), Vector2(0.3, 0.3)], white, white.darkened(0.08), 0, 26)
+		m.fuzz(Vector3(0, 4.0, -0.5), Vector3(4.0, 3.9, 4.2), white, 420, 0.5, 0.09)
+		m.fuzz(Vector3(0, 5.0, 1.7), Vector3(2.3, 2.1, 2.4), white.lerp(tan, 0.3), 120, 0.5, 0.08))
+	var neck := _joint(root, root, "heads", Vector3(0, 5.2, -1.6))
+	Sculpt.part(neck, "chicken_neck", "fur", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, -0.9, 0.3), Vector3(0, 0.2, -0.1), Vector3(0, 1.5, -0.4), Vector3(0, 2.5, -0.55), Vector3(0, 3.1, -0.55)],
+				[Vector2(1.4, 1.4), Vector2(1.15, 1.15), Vector2(0.72, 0.75), Vector2(0.72, 0.8), Vector2(0.25, 0.3)], white, NONE, 0, 22, Vector3.BACK)
+		for ring in 4:
+			# A cape of long hackle feathers.
+			for i in 15:
+				var a := TAU * (i + ring * 0.5) / 15.0
+				var r := 0.66 + ring * 0.13
+				var turn := Basis(Vector3.UP, PI / 2.0 - a) * Basis(Vector3.RIGHT, 2.78)
+				m.blade(Transform3D(turn, Vector3(cos(a) * r, 1.9 - ring * 0.5, sin(a) * r - 0.4 + ring * 0.08)), 1.15, 0.42, -0.25, 0.4, 0.2, tan.darkened(0.1), tan.lerp(horn, 0.5), 4))
+	Sculpt.part(neck, "chicken_beak", "chitin", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, 2.5, -1.1), Vector3(0, 2.5, -1.5), Vector3(0, 2.35, -2.0), Vector3(0, 2.12, -2.3)],
+				[Vector2(0.44, 0.34), Vector2(0.36, 0.28), Vector2(0.2, 0.17), Vector2(0.02, 0.02)], horn, NONE, 0, 14)
+		for side in [-1.0, 1.0]:
+			m.tube([Vector3(side * 0.12, 2.62, -1.62), Vector3(side * 0.13, 2.58, -1.75)], 0.045, 0.02, horn.darkened(0.6), 6)
+			# Angry brows, so there's no mistaking the mood.
+			m.tube([Vector3(side * 0.22, 2.9, -1.25), Vector3(side * 0.62, 3.14, -0.95)], 0.13, 0.08, white.darkened(0.35), 8))
+	Sculpt.part(neck, "chicken_wattle", "petal", Vector3.ZERO, func(m) -> void:
+		for side in [-1.0, 1.0]:
+			m.egg(Vector3(side * 0.2, 1.75, -1.25), Vector3(0.34, 0.95, 0.32), red)
+			m.egg(Vector3(side * 0.66, 2.55, -0.75), Vector3(0.2, 0.75, 0.7), red))
+	_eyes(neck, Vector3(0, 2.72, -0.98), 0.55, Vector3(0.36, 0.44, 0.4), Color(1.0, 0.62, 0.08))
+	var beak := S.pivot(neck, Vector3(0, 2.28, -1.1))
+	root.set_meta("jaw", [beak])
+	Sculpt.part(beak, "chicken_jaw", "chitin", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, 0, 0), Vector3(0, -0.02, -0.4), Vector3(0, -0.06, -0.85)], [Vector2(0.34, 0.16), Vector2(0.24, 0.12), Vector2(0.02, 0.02)], horn.darkened(0.18), NONE, 0, 12))
+	var comb := S.pivot(neck, Vector3(0, 2.95, -0.6))
+	Sculpt.part(comb, "chicken_comb", "petal", Vector3.ZERO, func(m) -> void:
+		for i in 5:
+			var z := -0.65 + i * 0.33
+			var high: float = [0.7, 1.0, 1.15, 0.95, 0.65][i]
+			m.body([Vector3(0, -0.15, z), Vector3(0, high * 0.5, z + 0.02), Vector3(0, high, z + 0.12)], [Vector2(0.15, 0.27), Vector2(0.13, 0.22), Vector2(0.04, 0.05)], red, NONE, 0, 12, Vector3.BACK))
+	for side in [-1.0, 1.0]:
+		var wing := _joint(root, root, "arms", Vector3(side * 1.75, 5.1, -0.7))
+		Sculpt.part(wing, "chicken_wing_%d" % side, "fur", Vector3.ZERO, func(m) -> void:
+			m.egg(Vector3(side * 0.2, -0.75, 0.75), Vector3(0.6, 2.0, 2.6), white.darkened(0.06))
+			for row in 3:
+				for i in 7:
+					var t := i / 6.0
+					var turn := Basis(Vector3.RIGHT, lerpf(1.45, 2.5, t) - row * 0.08) * Basis(Vector3.UP, PI / 2.0)
+					var at := Vector3(side * (0.32 + row * 0.07), -0.25 - t * 1.05 + row * 0.16, 1.3 - t * 1.1 - row * 0.65)
+					m.blade(Transform3D(turn, at), 1.9 - row * 0.45 - t * 0.35, 0.62, side * 0.12, 0.6, 0.12, white.darkened(0.12), white.lerp(tan, 0.75 - row * 0.3), 4))
+		var leg := _joint(root, root, "legs", Vector3(side * 0.95, 3.1, 0.1))
+		Sculpt.part(leg, "chicken_leg_%d" % side, "fur", Vector3.ZERO, func(m) -> void:
+			m.body([Vector3(0, 0.7, 0), Vector3(side * 0.05, -0.1, 0.05), Vector3(side * 0.08, -1.0, 0.25), Vector3(side * 0.08, -1.25, 0.3)],
+					[Vector2(0.85, 1.05), Vector2(0.78, 0.9), Vector2(0.36, 0.38), Vector2(0.2, 0.2)], white, NONE, 0, 16, Vector3.BACK)
+			m.fuzz(Vector3(side * 0.05, -0.3, 0.1), Vector3(1.5, 1.7, 1.7), white, 60, 0.4, 0.07))
+		Sculpt.part(leg, "chicken_foot_%d" % side, "chitin", Vector3.ZERO, func(m) -> void:
+			var heel := Vector3(side * 0.1, -2.9, 0.0)
+			m.tube([Vector3(side * 0.08, -1.1, 0.3), Vector3(side * 0.09, -2.0, 0.15), heel], 0.22, 0.2, horn, 10)
+			for toe in [-0.55, 0.0, 0.55]:
+				var tip: Vector3 = heel + Vector3(sin(toe) * 1.35, -0.08, -cos(toe) * 1.35)
+				m.tube([heel, heel.lerp(tip, 0.55) + Vector3(0, 0.12, 0), tip], 0.2, 0.12, horn, 8)
+				m.tube([tip, tip + Vector3(sin(toe) * 0.3, -0.08, -cos(toe) * 0.35)], 0.11, 0.01, BLACK, 7)
+			m.tube([heel, heel + Vector3(0, 0.0, 0.75)], 0.17, 0.03, horn, 8))
+	var tail := _joint(root, root, "tails", Vector3(0, 5.5, 2.5))
+	Sculpt.part(tail, "chicken_tail", "petal", Vector3.ZERO, func(m) -> void:
+		for row in 2:
+			for i in 9:
+				var spread := (i - 4) / 4.0
+				var turn := Basis(Vector3.BACK, -spread * 0.95) * Basis(Vector3.RIGHT, 0.5 + row * 0.35 + absf(spread) * 0.2)
+				m.blade(Transform3D(turn, Vector3(spread * 0.35, -0.2, row * 0.15)), 3.1 - row * 0.6 - absf(spread) * 0.6, 0.75, 0.75, 0.65, 0.2, tan.darkened(0.25), [tan, horn.darkened(0.15)][(i + row) % 2], 6))
+	return [comb, tail]
+
+
+static func _chick(root: Node3D, body: Node3D, color: Color) -> void:
+	var horn := Color(1.0, 0.55, 0.1)
+	var tail := _joint(root, body, "tails", Vector3(0, 0.5, 0.05))
+	Sculpt.part(tail, "chick_body", "fur", Vector3.ZERO, func(m) -> void:
+		m.egg(Vector3.ZERO, Vector3(0.72, 0.64, 0.84), color, color.lightened(0.25))
+		m.fuzz(Vector3.ZERO, Vector3(0.72, 0.64, 0.84), color.lightened(0.1), 90, 0.1, 0.022))
+	var head := _joint(root, body, "heads", Vector3(0, 0.86, -0.22))
+	Sculpt.part(head, "chick_head", "fur", Vector3.ZERO, func(m) -> void:
+		m.egg(Vector3(0, 0.05, 0), Vector3(0.52, 0.5, 0.5), color)
+		m.fuzz(Vector3(0, 0.05, 0), Vector3(0.52, 0.5, 0.5), color.lightened(0.15), 50, 0.08, 0.02)
+		for i in 3:
+			m.tube([Vector3(0, 0.27, 0), Vector3((i - 1) * 0.07, 0.42, 0.05)], 0.03, 0.006, color.darkened(0.1), 5))
+	Sculpt.part(head, "chick_beak", "chitin", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, 0.02, -0.2), Vector3(0, 0.0, -0.3), Vector3(0, -0.02, -0.42)], [Vector2(0.1, 0.08), Vector2(0.07, 0.06), Vector2(0.005, 0.005)], horn, NONE, 0, 10))
+	_eyes(head, Vector3(0, 0.1, -0.17), 0.15, Vector3(0.11, 0.13, 0.1), BLACK, Color(0.9, 0.9, 1.0))
+	for side in [-1.0, 1.0]:
+		var wing := _joint(root, body, "arms", Vector3(side * 0.34, 0.6, -0.02))
+		Sculpt.part(wing, "chick_wing_%d" % side, "fur", Vector3.ZERO, func(m) -> void:
+			m.egg(Vector3(side * 0.03, -0.08, 0.14), Vector3(0.1, 0.28, 0.42), color.darkened(0.12)))
+		var leg := _joint(root, body, "legs", Vector3(side * 0.16, 0.28, 0.02))
+		Sculpt.part(leg, "chick_leg_%d" % side, "chitin", Vector3.ZERO, func(m) -> void:
+			m.tube([Vector3.ZERO, Vector3(0, -0.26, 0)], 0.035, 0.03, horn, 6)
+			for toe in [-0.5, 0.0, 0.5]:
+				m.tube([Vector3(0, -0.25, 0), Vector3(sin(toe) * 0.16, -0.26, -cos(toe) * 0.16)], 0.03, 0.01, horn, 5))
 
 
 static func _mower(root: Node3D) -> Array:

@@ -124,7 +124,7 @@ const DIFFICULTY := {
 }
 
 # boss ratings out of 10
-const BOSS_ORDER := ["winter", "autumn", "dog", "mower"]
+const BOSS_ORDER := ["winter", "autumn", "dog", "mower", "chicken"]
 const BOSSES := {
 	"winter": {"name": "Winter Storm Spirit", "health": 8.0, "speed": 5.0, "damage": 7.0,
 		"season": "winter", "minions": ["snowflea", "icemite"], "weak": ["Ice crown", "Ice heart"],
@@ -138,6 +138,9 @@ const BOSSES := {
 	"mower": {"name": "The Lawnmower", "health": 10.0, "speed": 4.0, "damage": 9.0,
 		"season": "spring", "minions": ["angryant", "crawler"], "weak": ["Engine cover", "Fuel cap"],
 		"forecast": "Someone is pulling the starter cord."},
+	"chicken": {"name": "The Mega Chicken", "health": 8.0, "speed": 8.0, "damage": 7.0,
+		"season": "spring", "minions": ["chick", "crawler"], "weak": ["Red comb", "Tail feathers"],
+		"forecast": "Bawk. Bawk. Bawk. The coop door is open."},
 }
 
 # health, speed, damage as in the design doc
@@ -151,6 +154,7 @@ const MINIONS := {
 	"leafcutter": {"name": "Leafcutter ant", "health": 3.0, "speed": 5.0, "damage": 3.0, "xp": 14, "color": Color(0.75, 0.35, 0.15), "size": 0.55},
 	"flea": {"name": "Flea", "health": 2.0, "speed": 9.0, "damage": 2.0, "xp": 6, "color": Color(0.35, 0.2, 0.18), "size": 0.45},
 	"tick": {"name": "Tick", "health": 5.0, "speed": 2.0, "damage": 5.0, "xp": 28, "color": Color(0.5, 0.18, 0.15), "size": 0.75},
+	"chick": {"name": "Baby chick", "health": 2.0, "speed": 6.0, "damage": 2.0, "xp": 9, "color": Color(1.0, 0.84, 0.25), "size": 0.6},
 	"angryant": {"name": "Angry ant", "health": 3.0, "speed": 6.0, "damage": 4.0, "xp": 14, "color": Color(0.85, 0.2, 0.12), "size": 0.55},
 	# The bugs that live in each area. leaps: pounces from a distance. swarm: one
 	# hurt calls the others. calm: leaves you be until hit. ambush: waits buried.

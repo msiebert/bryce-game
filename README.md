@@ -14,7 +14,7 @@ For a quick trial with a short gathering phase (in seconds):
 godot --path . -- --prep=60
 ```
 
-Add `--boss=winter`, `autumn`, `dog` or `mower` to choose the boss, and with it the season:
+Add `--boss=winter`, `autumn`, `dog`, `mower` or `chicken` to choose the boss, and with it the season:
 
 ```
 godot --path . -- --boss=winter
