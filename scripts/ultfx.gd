@@ -58,8 +58,8 @@ static func play(p, ability: Dictionary) -> void:
 			_titan(world, p, Abilities.aim_point(p, ability.reach), ability.radius)
 		"flurry":
 			_cuts(world, p)
-		"warbuzz":
-			_war_buzz(world, p, ability.dur)
+		"boil":
+			_boil(world, p, ability.dur)
 		"lucky":
 			_lucky(world, p, ability.radius)
 		"swarm":
@@ -366,34 +366,27 @@ static func _scythe(world: Node, at: Vector3, yaw: float, tilt: float, reach: fl
 			_fade(blade, 0.95 * (1.0 - t * t))
 
 
-## Hornet: huge blurred wings, a red war aura and a ring of stingers.
-static func _war_buzz(world: Node, p, seconds: float) -> void:
+## Bombardier: a ring of boiling drops, rising steam and a red-hot glow.
+static func _boil(world: Node, p, seconds: float) -> void:
 	var anim := _anim(world, p.position, seconds, p)
-	var back := S.pivot(anim)
-	var wings := []
-	for side in [-1.0, 1.0]:
-		var hinge := S.pivot(back, Vector3(side * 0.4, 1.8, 0.4))
-		_orb(hinge, Vector3(3.4, 0.08, 1.3), Color(1.0, 0.65, 0.35, 0.4), Vector3(side * 1.7, 0, 0))
-		wings.append(hinge)
-	var swarm := S.pivot(anim, Vector3(0, 1.1, 0))
-	for i in 6:
-		var a := TAU * i / 6.0
-		var stinger := _spike(swarm, 0.22, 1.5, Color(1.0, 0.75, 0.1, 0.95), Vector3(cos(a) * 2.2, 0, sin(a) * 2.2))
-		_aim(stinger, Vector3(cos(a), 0, sin(a)))
-	var aura := _torus(anim, 2.0, 0.3, Color(1.0, 0.2, 0.05, 0.8), Vector3(0, 0.2, 0))
-	var spark := [0.0]
+	var drops := S.pivot(anim, Vector3(0, 0.45, 0))
+	for i in 10:
+		var a := TAU * i / 10.0
+		_orb(drops, Vector3.ONE * (0.4 + 0.15 * (i % 2)), Color(1.0, 0.55 + 0.1 * (i % 3), 0.15, 0.95), Vector3(cos(a) * 1.9, sin(i * 2.3) * 0.35, sin(a) * 1.9))
+	var puffs := []
+	for i in 7:
+		puffs.append(_orb(anim, Vector3.ONE * 1.3, Color(1.0, 0.95, 0.9, 0.3)))
+	var aura := _torus(anim, 1.9, 0.28, Color(1.0, 0.3, 0.05, 0.8), Vector3(0, 0.2, 0))
 	anim.update = func(age: float) -> void:
 		var s := _swell(anim)
-		back.rotation.y = p.facing
-		back.scale = Vector3.ONE * s
-		wings[0].rotation.z = sin(age * 55.0) * 0.6
-		wings[1].rotation.z = -sin(age * 55.0) * 0.6
-		swarm.rotation.y = age * 7.0
-		swarm.scale = Vector3.ONE * s
-		aura.scale = Vector3(s, 1, s) * (1.0 + sin(age * 12.0) * 0.12)
-		if age > spark[0]:
-			spark[0] = age + 0.18
-			Fx.burst(world, anim.position + Vector3(0, 0.4, 0), Color(1.0, 0.25, 0.05), 3, 1.6)
+		drops.rotation.y = age * 6.0
+		drops.scale = Vector3.ONE * s
+		aura.scale = Vector3(s, 1, s) * (1.0 + sin(age * 14.0) * 0.1)
+		for i in puffs.size():
+			var t := fmod(age * 0.8 + i / 7.0, 1.0)
+			var a := i * 2.4
+			puffs[i].position = Vector3(cos(a) * 1.3, 0.2 + t * 1.1, sin(a) * 1.3)
+			puffs[i].scale = Vector3.ONE * s * (0.35 + t * 0.5) * (1.0 - t * t)
 
 
 ## Ladybug: a giant spotted shell opens overhead and lucky clovers float up.

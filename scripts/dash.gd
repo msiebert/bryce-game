@@ -39,6 +39,8 @@ func _draw() -> void:
 		return
 	if player.paws:
 		_draw_sight()
+	if player.heat > 0.0:
+		_draw_heat()
 	_draw_health()
 	_draw_stats()
 	_draw_ultimate()
@@ -48,6 +50,14 @@ func _draw() -> void:
 	_draw_weapon()
 	_draw_area()
 	_draw_goals()
+
+
+## How hot the tail has got. Full means it has to cool right down.
+func _draw_heat() -> void:
+	var wide := 130.0
+	var at := Vector2((size.x - wide) / 2.0, size.y * 0.66)
+	_slab(at, Vector2(wide, 9), DARK)
+	_slab(at, Vector2(wide * player.heat, 9), Color(1.0, 0.2, 0.1) if player.overheated else Color(1.0, 0.85, 0.35).lerp(Color(1.0, 0.35, 0.1), player.heat))
 
 
 ## First person only: a small crosshair, and a red arc towards whatever just hit.

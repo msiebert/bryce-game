@@ -90,8 +90,9 @@ var shield_time := 0.0
 var speed_time := 0.0
 var trail_speed_time := 0.0
 var damage_buff_time := 0.0
-var lifesteal_time := 0.0
-var frenzy_time := 0.0
+var boil_time := 0.0
+var heat := 0.0  # a shooter's tail, 0 to 1
+var overheated := false
 var counter_time := 0.0
 var stance_time := 0.0
 var ball_time := 0.0
@@ -273,8 +274,11 @@ func _tick_timers(delta: float) -> void:
 	speed_time -= delta
 	trail_speed_time -= delta
 	damage_buff_time -= delta
-	lifesteal_time -= delta
-	frenzy_time -= delta
+	boil_time -= delta
+	if basic_timer < -0.12 or overheated:
+		heat = maxf(0.0, heat - delta * 0.6)
+		if heat == 0.0:
+			overheated = false
 	counter_time -= delta
 	stance_time -= delta
 	card_time -= delta
@@ -418,11 +422,11 @@ func _combo_for(kind: String) -> String:
 				found = "longgrab"
 			elif kind == "fling" and combos_known >= 2 and held_enemy:
 				found = "explode"
-		"hornet":
-			if kind == "rush" and combos_known >= 1 and _count("basic") >= 2:
-				found = "pierce"
-			elif kind == "rush" and combos_known >= 2 and frenzy_time > 0.0:
-				found = "trail"
+		"bombardier":
+			if kind == "scald" and combos_known >= 2 and _count("jet") >= 1:
+				found = "super"
+			elif kind == "scald" and combos_known >= 1 and _count("basic") >= 6:
+				found = "puddle"
 		_:
 			if role == "tank" and combos_known >= 1 and (kind == "guard" or kind == "bulwark") and _count("basic") >= 1:
 				found = "bash"
@@ -444,8 +448,8 @@ func combo_cards() -> Array:
 			return ["Spin finisher: %s, %s, then %s" % [a, a, b], "Counter flurry: land a Poised Strike, then %s" % b]
 		"stag":
 			return ["Long grab: %s, then %s" % [a, b], "Explosive throw: %s, then %s" % [b, c]]
-		"hornet":
-			return ["Piercing dash: %s, %s, then %s" % [a, a, b], "Stinging trail: %s (Frenzy), then %s" % [c, b]]
+		"bombardier":
+			return ["Boiling puddle: hold %s, then %s" % [a, b], "Superheated blast: %s, then %s" % [c, b]]
 	if role == "tank":
 		return ["Counter bash: %s, then %s" % [a, c]]
 	if role == "healer":
@@ -454,9 +458,19 @@ func combo_cards() -> Array:
 
 
 func _basic() -> void:
-	var rate := 0.42
-	if frenzy_time > 0.0:
-		rate *= lerpf(0.4, 0.75, hp / max_hp)
+	var rate: float = info.get("rate", 0.42)
+	if info.has("rate"):
+		if boil_time > 0.0:
+			rate *= 0.5
+		elif overheated:
+			return
+		else:
+			heat += 0.045
+			if heat >= 1.0:
+				overheated = true
+				Fx.text(get_parent(), position, "OVERHEATED", Color(1.0, 0.5, 0.2), 60)
+				Fx.burst(get_parent(), position + Vector3(0, 1.8, 0), Color(0.95, 0.95, 0.95, 0.7), 10, 1.6)
+				game.sfx.play("steam", 1.7)
 	basic_timer = rate
 	swing_time = 0.22
 	motion.strike(minf(0.32, rate))
@@ -707,7 +721,7 @@ func _animate(delta: float, wish: Vector3) -> void:
 	model.rotation.y = facing
 	if flurry > 0 and motion.strike_age > 0.14:
 		motion.strike(0.16)
-	var hover := 0.35 if bug_id in ["firefly", "dragonfly", "hornet", "honeybee", "luna"] else 0.0
+	var hover := 0.35 if bug_id in ["firefly", "dragonfly", "honeybee", "luna"] else 0.0
 	var hanging := not climbing.is_empty()
 	motion.step(delta, wish.length() * move_speed(), not grounded and not hanging, fall, 0.0 if hanging else hover)
 	if weapon_model:
@@ -904,8 +918,6 @@ func heal(amount: float, healer: Node) -> void:
 
 func dealt_damage(target: Node3D, amount: float, _combo: bool) -> void:
 	score.damage += amount
-	if lifesteal_time > 0.0:
-		heal(amount * 0.35, null)
 	if charms.has("fang"):
 		heal(amount * 0.08, null)
 	if target.is_boss and info.line_when == "first":

@@ -136,7 +136,12 @@ func step(delta: float, speed: float, airborne := false, rise := 0.0, hover := 0
 		wing.rotation.z = side * (0.18 + sin(beat) * (0.5 if slow else 0.55) * flap)
 		wing.rotation.y = side * cos(beat) * 0.1
 
-	var hit := _snap(strike_age / strike_time)
+	var guns: Array = model.get_meta("gun", [])
+	var hit := _snap(strike_age / strike_time) if guns.is_empty() else 0.0
+	for gun in guns:
+		# Shooters stay put, and the tail kicks back.
+		var kick := exp(-strike_age * 16.0)
+		gun.rotation = Vector3(0.22 * kick + sin(time * 2.1) * 0.03, sin(time * 1.3) * 0.05 * (1.0 - kick), 0)
 	for i in arms.size():
 		var arm: Node3D = arms[i]
 		var side := signf(arm.position.x + 0.0001)

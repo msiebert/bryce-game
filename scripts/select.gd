@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 		if pick.ready and not card.get("cheered", false):
 			card.motion.cast()
 		card.cheered = pick.ready
-		card.motion.step(delta, 0.0, false, 0.0, 0.3 if pick.bug in ["firefly", "dragonfly", "hornet", "honeybee", "luna"] else 0.0)
+		card.motion.step(delta, 0.0, false, 0.0, 0.3 if pick.bug in ["firefly", "dragonfly", "honeybee", "luna"] else 0.0)
 	queue_redraw()
 
 

@@ -69,7 +69,8 @@ const BOOK := {
 	"slam": [2, 0.9, BIG, "ground cracks, dirt falls"],
 	"boulder": [2, 1.2, BIG + 1.0, "boulder lands and crumbles"],
 	"roll": [1, 1.5, MID, "stone ball starts to roll"],
-	"frenzy": [1, 0.9, MID, "angry wings wind up"],
+	"pop": [5, 0.13, SOFT, "boiling drop pops out of a tail"],
+	"scald": [2, 0.7, BIG - 2.0, "deep pop, then a hiss of steam"],
 	"swarm": [1, 2.2, MID, "dozens of bees pass around"],
 	"spray": [2, 0.5, MID - 1.0, "burst of droplets"],
 	"heal": [3, 0.9, SOFT + 1.0, "dew drops and a warm note"],
@@ -321,11 +322,16 @@ static func make(name: String, take: int) -> Synth:
 			s.bits(0.05, 1.3, 90, Synth.STONE, 0.35, 1.0, 0.4)
 			for i in 9:
 				s.thump(i * 0.145, s.vary(125), 62, 0.12, 0.3 + 0.03 * i)
-		"frenzy":
-			s.rasp(0.0, 0.88, 110, 330, WINGS, 0.9, 0.22, 0.65, 1.0, 1.0, 23.0)
-			s.rasp(0.0, 0.88, 163, 480, WINGS, 0.5, 0.25, 0.7, 1.0)
-			s.air(0.3, 0.55, 2500, 5200, 1.2, 0.25, 0.7)
-			s.drive(1.6)
+		"pop":
+			s.thump(0.0, s.vary(420, 0.08), 130, 0.035, 1.0)
+			s.struck(0.0, Synth.SHELL, 0.35, s.vary(1.9, 0.1))
+			s.air(0.004, 0.1, 5200, 2400, 0.8, 0.7, 0.05, 1.8)
+		"scald":
+			s.thump(0.0, 180, 48, 0.2, 1.5)
+			s.struck(0.0, Synth.SHELL, 0.7, s.vary(0.8))
+			s.air(0.0, 0.2, 1500, 500, 0.7, 1.0, 0.03, 1.8)
+			s.air(0.05, 0.6, 6200, 2800, 0.7, 0.7, 0.08, 1.6)
+			s.drops(0.1, 0.45, 16, 500, 1800, 0.3, 1.4)
 		"swarm":
 			for i in 9:
 				var wing := s.rng.randf_range(185.0, 290.0)

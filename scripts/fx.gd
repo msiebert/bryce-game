@@ -139,7 +139,10 @@ static func text(parent: Node, pos: Vector3, value: String, color: Color, size :
 	label.modulate = lit(color)
 	label.outline_size = 16
 	label.font_size = size
-	label.pixel_size = 0.012
+	# The same size on screen from near or far, so it never covers the view.
+	label.fixed_size = true
+	label.pixel_size = 0.00105
+	label.visibility_range_end = 45.0
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.position = pos + Vector3(randf_range(-0.5, 0.5), 2.2, randf_range(-0.5, 0.5))

@@ -13,7 +13,7 @@ const PLAYER_COLORS := [Color(1.0, 0.3, 0.3), Color(0.3, 0.6, 1.0), Color(1.0, 0
 
 const BUG_ORDER := [
 	"rhino", "goliath", "rolypoly",
-	"stag", "mantis", "hornet",
+	"stag", "mantis", "bombardier",
 	"ladybug", "honeybee", "luna",
 	"firefly", "spider", "dragonfly",
 ]
@@ -56,12 +56,12 @@ const BUGS := {
 			{"name": "Poised Strike", "kind": "counter", "cd": 9.0, "reach": 3.0, "dmg": 55.0, "dur": 0.8, "desc": "Brace. If hit, dodge and strike back hard."},
 			{"name": "Thousand Cuts", "kind": "flurry", "cd": 40.0, "reach": 5.0, "dmg": 16.0, "desc": "Rapid slashes on one enemy."},
 		]},
-	"hornet": {"name": "Hornet", "role": "front", "health": 4.0, "speed": 9.0, "damage": 10.0, "help": 0.0,
-		"basic": "Sting", "reach": 2.8, "line_when": "low", "lines": ["Now I'm mad.", "You'll regret that.", "Still buzzing!"],
+	"bombardier": {"name": "Bombardier Beetle", "role": "front", "health": 4.5, "speed": 7.0, "damage": 9.0, "help": 0.0,
+		"basic": "Boiling Shots", "reach": 10.0, "ranged": true, "rate": 0.16, "shot": 6.0, "line_when": "ult", "lines": ["Ready, aim... boil!", "Careful. Contents are hot.", "Bottoms up!"],
 		"abilities": [
-			{"name": "Sting Rush", "kind": "rush", "cd": 6.0, "dash": 10.0, "dmg": 45.0, "desc": "Charge and stab the first enemy hit."},
-			{"name": "Frenzy", "kind": "frenzy", "cd": 16.0, "dur": 7.0, "desc": "Attack faster the lower your health."},
-			{"name": "War Buzz", "kind": "warbuzz", "cd": 40.0, "dur": 8.0, "desc": "Every hit heals you."},
+			{"name": "Scald Burst", "kind": "scald", "cd": 6.0, "reach": 7.0, "dmg": 48.0, "desc": "One huge blast up close. Shoves enemies away."},
+			{"name": "Steam Jet", "kind": "jet", "cd": 8.0, "dash": 9.0, "dmg": 8.0, "desc": "Rocket off on a jet of steam. The cloud burns."},
+			{"name": "Boiling Point", "kind": "boil", "cd": 40.0, "dur": 6.0, "desc": "Fires twice as fast, never overheats, and every shot splashes."},
 		]},
 	"ladybug": {"name": "Ladybug", "role": "healer", "health": 7.0, "speed": 5.0, "damage": 3.0, "help": 9.0,
 		"basic": "Bonk", "reach": 2.4, "line_when": "revive", "lines": ["Up you get. Lucky you.", "Back on your feet.", "Not today, friend."],

@@ -157,12 +157,12 @@ func _physics_process(delta: float) -> void:
 			# Pounces, landing just short of the target.
 			_leap_wait = randf_range(2.2, 3.6)
 			fall = 9.0
-			_leap = offset.normalized() * (offset.length() - 1.2) / (2.0 * fall / 24.0)
+			_leap = offset.normalized() * (offset.length() - 1.7) / (2.0 * fall / 24.0)
 			rotation.y = atan2(-offset.x, -offset.z)
 			motion.leap()
 			position.y += 0.01
 			return
-		if offset.length() > radius + 0.9:
+		if offset.length() > radius + 1.5:
 			direction = offset.normalized()
 		elif bite_timer <= 0.0 and absf(target.position.y - position.y) < 2.6:
 			_draw_back(target)
@@ -222,7 +222,7 @@ func _bite(delta: float) -> void:
 	_calm_down()
 	bite_timer = 0.8
 	motion.strike(0.35)
-	if offset.length() <= radius + 1.7 and absf(target.position.y - position.y) < 2.6:
+	if offset.length() <= radius + 2.2 and absf(target.position.y - position.y) < 2.6:
 		target.take_damage(info.damage * 3.0 * (1.0 + 0.7 * fierce) * Data.DIFFICULTY[game.difficulty].damage, position, "air" if flying else "ground", self)
 
 

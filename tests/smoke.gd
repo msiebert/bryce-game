@@ -735,6 +735,29 @@ func _bugs() -> void:
 		for shared in (3 if id == "mantis" else 1):
 			await _try_bug(id, shared)
 	await _ult_on_dying_enemy()
+	await _overheat()
+
+
+## A bombardier held on the trigger has to stop and cool, except in its ultimate.
+func _overheat() -> void:
+	game.start_match([{"bug": "bombardier", "shared": 0}])
+	var p = game.players[0]
+	game.intro_time = 0.0
+	game.pads[0].scripted = {"basic": true}
+	var hot := 0
+	for step in 300:
+		await physics_frame
+		if p.overheated:
+			hot = step
+			break
+	check(hot > 120, "the tail overheats after %d steps of firing" % hot)
+	await frames(130)
+	check(not p.overheated, "and fires again once cool")
+	p.ult_charge = 1.0
+	check(p.try_ability(3), "Boiling Point can be used")
+	await frames(300)
+	check(p.heat == 0.0, "Boiling Point never overheats")
+	game.pads[0].scripted = {}
 
 
 ## The target dying partway through an ultimate must not leave the bug stuck.
@@ -849,7 +872,7 @@ func _bosses() -> void:
 
 
 func _rules() -> void:
-	var two := [{"bug": "stag", "shared": 1, "ready": true}, {"bug": "hornet", "shared": 2, "ready": true}]
+	var two := [{"bug": "stag", "shared": 1, "ready": true}, {"bug": "bombardier", "shared": 2, "ready": true}]
 	# Timer runs into the boss, and a wiped team loses.
 	game.start_match(two)
 	game.time_left = 0.1

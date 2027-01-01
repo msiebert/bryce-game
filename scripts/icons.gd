@@ -53,9 +53,9 @@ const ART := {
 	"slash": '<path d="M8 6 C34 10 52 28 56 58 C42 34 28 20 8 6 Z"/><path d="M4 24 C22 28 36 40 40 60 C28 42 18 32 4 24 Z"/><path d="M28 3 C44 6 56 18 61 34 C51 20 42 12 28 3 Z"/>',
 	"counter": '<path d="M50 4 L60 14 L32 42 L22 32 Z"/><path d="M17 31 L33 47 L28 52 L12 36 Z"/><path d="M14 44 L20 50 L10 60 L4 54 Z"/><path d="M10 6 L14 16 L24 20 L14 24 L10 34 L6 24 L-4 20 L6 16 Z"/>',
 	"flurry": '<path d="M4 12 C24 14 46 26 60 46 C40 32 22 22 4 12 Z M4 28 C20 30 38 40 50 58 C34 44 20 36 4 28 Z M18 3 C36 6 52 16 61 30 C46 18 34 10 18 3 Z M60 4 C50 24 34 44 8 60 C28 40 42 24 60 4 Z"/>',
-	"rush": '<path d="M62 32 L30 20 V28 H20 V36 H30 V44 Z"/><path d="M4 18 H20 V23 H4 Z M0 30 H14 V35 H0 Z M4 42 H20 V47 H4 Z"/>',
-	"frenzy": '<path d="M34 3 C36 16 52 22 52 40 C52 52 43 61 32 61 C20 61 12 52 12 41 C12 31 18 26 20 18 C25 22 27 26 27 30 C33 24 36 14 34 3 Z"/><path d="M32 34 C34 41 41 43 41 50 C41 55 37 58 32 58 C27 58 23 55 23 50 C23 44 29 41 32 34 Z" fill="#000" fill-opacity="0.45"/>',
-	"warbuzz": '<path d="M32 52 C16 41 12 33 14 26 C16 17 28 16 32 25 C36 16 48 17 50 26 C52 33 48 41 32 52 Z"/><g %LINE%><path d="M6 14 C1 26 1 40 6 50 M58 14 C63 26 63 40 58 50"/></g>',
+	"scald": '<path d="M4 24 H20 L26 18 V46 L20 40 H4 Z"/><path d="M32 22 L50 10 L46 24 L61 20 L52 32 L61 44 L46 40 L50 54 L32 42 Z"/>',
+	"jet": '<path d="M62 30 L40 14 V24 H30 V36 H40 V46 Z"/><circle cx="20" cy="22" r="8"/><circle cx="20" cy="40" r="9"/><circle cx="7" cy="31" r="6"/>',
+	"boil": '<path d="M32 2 C44 18 54 28 54 42 A22 21 0 0 1 10 42 C10 28 20 18 32 2 Z"/><g fill="#000" fill-opacity="0.45"><circle cx="25" cy="44" r="6"/><circle cx="39" cy="38" r="5"/><circle cx="37" cy="52" r="4"/></g>',
 	# --- healers ---
 	"healshot": '<path d="M40 4 C50 18 56 25 56 33 A16 16 0 0 1 24 33 C24 25 30 18 40 4 Z"/><path d="M37 24 H43 V31 H50 V37 H43 V44 H37 V37 H30 V31 H37 Z" fill="#000" fill-opacity="0.45"/><g %LINE%><path d="M6 58 L16 48 M5 42 L12 36 M22 60 L28 54"/></g>',
 	"cone": '<path d="M4 32 L14 24 V40 Z"/><circle cx="25" cy="32" r="5"/><circle cx="38" cy="22" r="6"/><circle cx="38" cy="42" r="6"/><circle cx="54" cy="11" r="7"/><circle cx="55" cy="32" r="7"/><circle cx="54" cy="53" r="7"/>',

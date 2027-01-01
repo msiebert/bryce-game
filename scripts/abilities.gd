@@ -119,6 +119,9 @@ static func basic(p) -> void:
 	if target:
 		p.face(target.position)
 	var world: Node = p.get_parent()
+	if p.info.has("shot"):
+		_boiling_shot(p, target)
+		return
 	if p.info.get("ranged", false):
 		var from: Vector3 = p.position + Vector3(0, 1.2, 0)
 		var to: Vector3 = target.position + Vector3(0, 0.8 if not target.is_boss else 3.0, 0) if target else from + p.forward() * reach
@@ -134,6 +137,56 @@ static func basic(p) -> void:
 	hit_front(p, reach, 18.0)
 
 
+## Where a bombardier's tail points from, clear of its own eyes.
+static func _muzzle(p) -> Vector3:
+	if p.paws:
+		return p.position + Vector3(0, 1.45, 0) + p.forward() * 1.5 + p.forward().cross(Vector3.UP) * 0.35
+	return p.position + Vector3(0, 1.55, 0) + p.forward() * 1.1
+
+
+## One of a quick stream of boiling drops.
+static func _boiling_shot(p, target: Node3D) -> void:
+	var world: Node = p.get_parent()
+	var from := _muzzle(p)
+	var wide := Vector3(randf_range(-0.35, 0.35), randf_range(-0.25, 0.25), randf_range(-0.35, 0.35))
+	var to: Vector3 = target.position + Vector3(0, 3.0 if target.is_boss else 0.7, 0) if target else from + p.forward() * p.info.reach
+	var hot: bool = p.boil_time > 0.0
+	p.game.sfx.play("pop", randf_range(0.92, 1.1) * (1.15 if hot else 1.0))
+	if not p.paws:
+		Fx.burst(world, from, Color(1.0, 0.92, 0.8, 0.8), 1, 0.5)
+	Fx.lob(world, from, to + wide, Color(1.0, 0.55, 0.15) if hot else Color(1.0, 0.75, 0.4), 0.34 if hot else 0.27, clampf(from.distance_to(to) / 50.0, 0.05, 0.2), func() -> void:
+		if is_instance_valid(target) and target.alive():
+			target.take_hit(p.info.shot * p.power_scale(), p)
+		if hot:
+			Fx.ring(world, to, 1.9, Color(1.0, 0.6, 0.2, 0.7), 0.2)
+			for e in enemies_within(p, to, 1.9):
+				if e != target:
+					e.take_hit(p.info.shot * 0.6 * p.power_scale(), p), 0.1)
+
+
+static func _scald(p, ability: Dictionary, combo: String) -> void:
+	var world: Node = p.get_parent()
+	var target := aim_enemy(p, ability.reach)
+	if target:
+		p.face(target.position)
+	var from := _muzzle(p)
+	var reach: float = ability.reach * (1.5 if combo == "super" else 1.0)
+	for i in 16:
+		var way: Vector3 = p.forward().rotated(Vector3.UP, randf_range(-0.5, 0.5))
+		Fx.lob(world, from, from + way * reach * randf_range(0.7, 1.0) + Vector3(0, randf_range(-1.2, 0.6), 0), Color(1.0, randf_range(0.5, 0.9), 0.3), randf_range(0.25, 0.5), 0.2, func() -> void: pass, 0.2)
+	for e in p.game.targets():
+		var offset := flat(e.position - p.position)
+		if offset.length() <= reach + e.radius and level_with(p.position.y, e) and (offset.length() < e.radius + 1.0 or offset.normalized().dot(p.forward()) > 0.72):
+			e.push(offset.normalized() * 18.0)
+			e.take_hit(ability.dmg * (2.0 if combo == "super" else 1.0) * p.power_scale(), p, combo != "")
+	if combo == "puddle":
+		var z := zone(p, p.position + p.forward() * 4.0, 2.8, 4.0, 0.5, Color(1.0, 0.5, 0.15, 0.4))
+		z.on_tick = func(area: Node) -> void: hit_area(p, area.position, area.radius, 7.0)
+	if p.grounded:
+		p.push(-p.forward() * 7.0)
+	p.game.sfx.play("scald")
+
+
 # --- abilities -------------------------------------------------------------
 
 static func cast(p, ability: Dictionary, combo: String) -> bool:
@@ -141,7 +194,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 	var sfx: Node = p.game.sfx
 	var chest: Vector3 = p.position + Vector3(0, 1.2, 0)
 	match ability.kind:
-		"charge", "stampede", "roll", "rush", "trail":
+		"charge", "stampede", "roll", "trail":
 			var reach: float = ability.dash
 			var dir: Vector3 = p.camera_forward()
 			var target := aim_enemy(p, reach)
@@ -229,15 +282,25 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			p.flurry = 12
 			p.flurry_timer = 0.0
 			p.invulnerable = maxf(p.invulnerable, 1.2)
-		"frenzy":
-			p.frenzy_time = ability.dur
-			Fx.burst(world, chest, Color(1.0, 0.3, 0.15), 14)
-			sfx.play("frenzy")
-		"warbuzz":
-			p.lifesteal_time = ability.dur
-			sfx.play("frenzy", 0.9)
-			var z := zone(p, p.position, 1.8, ability.dur, 0.4, Color(1.0, 0.25, 0.1, 0.25))
-			z.follow = p
+		"scald":
+			_scald(p, ability, combo)
+		"jet":
+			# Goes where the player is heading, and leaves the steam behind.
+			var way: Vector3 = Vector3(p.pad.move.x, 0, p.pad.move.y).rotated(Vector3.UP, p.yaw)
+			way = way.normalized() if way.length() > 0.2 else p.camera_forward()
+			p.dash({"dir": way, "distance": ability.dash, "speed": 26.0, "kind": "jet", "dmg": 0.0, "combo": "", "timer": 0.0})
+			p.invulnerable = maxf(p.invulnerable, ability.dash / 26.0)
+			var z := zone(p, p.position, 3.0, 3.0, 0.4, Color(1.0, 0.6, 0.3, 0.3))
+			for i in 9:
+				var a := randf() * TAU
+				S.ball(z, Vector3.ONE * randf_range(0.8, 1.5), Color(1.0, 0.95, 0.9, 0.35), Vector3(cos(a) * 1.7, randf_range(0.4, 1.6), sin(a) * 1.7))
+			z.on_tick = func(area: Node) -> void: hit_area(p, area.position, area.radius, ability.dmg)
+			sfx.play("steam", 1.5)
+		"boil":
+			p.boil_time = ability.dur
+			p.heat = 0.0
+			p.overheated = false
+			sfx.play("steam")
 		"healshot":
 			var ally := aim_ally(p, ability.reach)
 			if not ally:
@@ -603,15 +666,11 @@ static func dash_step(p, delta: float) -> void:
 	if d.timer <= 0.0:
 		d.timer = 0.04
 		Fx.burst(world, p.position + Vector3(0, 0.5, 0), Color(1.0, 0.9, 0.3) if d.kind == "trail" else Color(0.85, 0.8, 0.65), 2, 0.5)
-		if d.kind == "trail" or d.combo == "trail":
-			var friendly: bool = d.kind == "trail"
-			var z := zone(p, p.position, 1.8, 4.0, 0.4, Color(1.0, 0.9, 0.3, 0.3) if friendly else Color(1.0, 0.3, 0.1, 0.3))
+		if d.kind == "trail":
+			var z := zone(p, p.position, 1.8, 4.0, 0.4, Color(1.0, 0.9, 0.3, 0.3))
 			z.on_tick = func(area: Node) -> void:
-				if friendly:
-					for a in allies_within(p, area.position, area.radius):
-						a.trail_speed_time = 1.0
-				else:
-					hit_area(p, area.position, area.radius, 5.0)
+				for a in allies_within(p, area.position, area.radius):
+					a.trail_speed_time = 1.0
 			d.timer = 0.07
 	if d.dmg <= 0.0:
 		return
@@ -625,7 +684,7 @@ static func dash_step(p, delta: float) -> void:
 			e.push(d.dir * 28.0)
 		elif d.kind in ["roll", "stampede"]:
 			e.push(flat(e.position - p.position).normalized() * 16.0)
-		if (d.kind == "rush" and d.combo != "pierce") or (e.is_boss and d.kind in ["charge", "roll"]):
+		if (e.is_boss and d.kind in ["charge", "roll"]):
 			p.dash_data = {}
 			return
 

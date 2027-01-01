@@ -188,7 +188,7 @@ Bugs in the same role don't share the same health; each trades it against someth
 | Roly-Poly | Tank | 8 | 4 | 4 | Fastest tank, least health |
 | Stag Beetle | Front liner | 6 | 7 | 8 | Sturdiest front liner, but slowest |
 | Praying Mantis | Front liner | 5 | 10 | 9 | Fastest |
-| Hornet | Front liner | 4 | 9 | 10 | Hits hardest, but most fragile |
+| Bombardier Beetle | Front liner | 4.5 | 7 | 9 | Fires boiling drops like a machine gun, but overheats |
 | Firefly | Support | 3 | 6 | 5 | Fragile, but flies |
 | Ladybug | Healer | 7 | 5 | 3 | Balanced healer |
 | Honeybee | Healer | 6.5 | 6 | 3 | Quicker, a bit less health |
@@ -223,7 +223,7 @@ Each tank has one blocking ability, one attack move and an ultimate. The block c
 |---|---|---|---|
 | Praying Mantis (duelist) | **Scythe Slash:** a quick three-hit combo | **Poised Strike:** braces briefly; if attacked, dodges and hits back hard | **Thousand Cuts:** locks onto one enemy and slashes it rapidly for a few seconds |
 | Stag Beetle (grappler) | **Pincer Grab:** pins an enemy or minion | **Fling:** throws what it's holding, damaging what it hits | **Titan Throw:** hurls something huge at the boss for one heavy hit |
-| Hornet (berserker) | **Sting Rush:** a fast charge that stabs the first enemy hit | **Frenzy:** attacks faster the lower its health gets | **War Buzz:** for a short time, every hit heals the Hornet |
+| Bombardier Beetle (gunner) | **Scald Burst:** one huge blast up close that shoves enemies away | **Steam Jet:** rockets off, leaving a burning cloud behind | **Boiling Point:** fires twice as fast without overheating, and every shot splashes |
 
 ### Supports (draft)
 
@@ -246,8 +246,8 @@ The Firefly's full kit is in its own section below.
 | Praying Mantis | Poised Strike counter, then Scythe Slash | Lunging flurry |
 | Stag Beetle | Hit, then Pincer Grab | Longer stun |
 | Stag Beetle | Fling right after a grab | The thrown target explodes on impact |
-| Hornet | Two hits, then Sting Rush | Piercing dash |
-| Hornet | Sting Rush while Frenzy is active | Leaves a stinging trail |
+| Bombardier Beetle | Six shots, then Scald Burst | Leaves a boiling puddle |
+| Bombardier Beetle | Steam Jet, then Scald Burst | Superheated: double damage, longer reach |
 
 Suggestions for other roles, not yet decided: tanks chain a hit into a block for a counter-bash, and healers land a hit then heal for a bonus pulse.
 
@@ -289,7 +289,7 @@ Every ability has a limit, so nothing jumps across the whole map and play stays 
 | Roly-Poly | Roll Over: dash 10 | Curl Up: radius 2 | Fortress Ball: dash 25 |
 | Stag Beetle | Pincer Grab: reach 3 | Fling: reach 12 | Titan Throw: reach 18, radius 4 |
 | Praying Mantis | Scythe Slash: reach 3 | Poised Strike: reach 3 | Thousand Cuts: reach 5 |
-| Hornet | Sting Rush: dash 10 | Frenzy: self only | War Buzz: self only |
+| Bombardier Beetle | Scald Burst: 7 | Steam Jet: dash 9 | Boiling Point: self only |
 | Ladybug | Dewdrop Shot: reach 30 | Spot Spray: reach 6 | Lucky Spots: radius 12 |
 | Honeybee | Honey Drop: reach 12, radius 4 | Stinger Jab: reach 3 | Hive Swarm: radius 10 |
 | Luna Moth | Moon Dust: reach 10, radius 5 | Wing Gust: reach 8 | Moonlight Veil: radius 8 |
@@ -314,7 +314,7 @@ Sample lines (draft):
 | Roly-Poly | Fortress Ball | "All aboard!" |
 | Praying Mantis | Thousand Cuts | "Hold still. This won't take long." |
 | Stag Beetle | Titan Throw | "Catch!" |
-| Hornet | Low health | "Now I'm mad." |
+| Bombardier Beetle | Using its ultimate | "Ready, aim... boil!" |
 | Ladybug | Reviving a friend | "Up you get. Lucky you." |
 | Honeybee | Healing | "Sweet relief, coming up!" |
 | Luna Moth | Moonlight Veil | "Rest in the glow." |

@@ -185,8 +185,36 @@ static func bug(id: String) -> Node3D:
 					m.tube([Vector3(side * 0.38, 0.1, -0.52), Vector3(side * 0.18, 0.1, -0.62), Vector3(side * 0.08, 0.1, -0.66)], 0.065, 0.008, tan, 8)
 					m.tube([Vector3(side * 0.36, 0.15, -0.86), Vector3(side * 0.22, 0.15, -0.88)], 0.045, 0.006, tan, 7))
 			_legs(root, root, "stag", 6, 0.55, 0.95, 0.85, Color(0.12, 0.06, 0.06), 0.09)
-		"hornet":
-			_stinger(root, root, "hornet", Color(0.95, 0.58, 0.06), 1.0)
+		"bombardier":
+			# Rusty orange in front, steely blue wing covers cut off short, and a
+			# tail that arches over its back to aim.
+			var rust := Color(0.88, 0.36, 0.08)
+			var steel := Color(0.07, 0.2, 0.36)
+			var tail := _joint(root, root, "tails", Vector3(0, 0.72, -0.05))
+			Sculpt.part(tail, "bombardier_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return tint.darkened(0.35 * pow(absf(sin(at.x * 17.0)), 6.0))
+				m.body([Vector3(0, 0, -0.35), Vector3(0, 0.04, -0.1), Vector3(0, 0.05, 0.35), Vector3(0, 0.02, 0.8), Vector3(0, 0.0, 0.9)],
+						[Vector2(0.2, 0.15), Vector2(0.44, 0.3), Vector2(0.56, 0.37), Vector2(0.5, 0.32), Vector2(0.3, 0.2)], steel, rust, 0, 30)
+				m.paint = Callable())
+			var gun := S.pivot(root, Vector3(0, 0.8, 0.72))
+			root.set_meta("gun", [gun])
+			Sculpt.part(gun, "bombardier_gun", "chitin", Vector3.ZERO, func(m) -> void:
+				m.body([Vector3(0, -0.1, -0.15), Vector3(0, 0.05, 0.3), Vector3(0, 0.5, 0.42), Vector3(0, 0.86, 0.1), Vector3(0, 0.92, -0.4), Vector3(0, 0.9, -0.62)],
+						[Vector2(0.34, 0.24), Vector2(0.35, 0.28), Vector2(0.29, 0.25), Vector2(0.23, 0.21), Vector2(0.15, 0.14), Vector2(0.11, 0.11)], rust.darkened(0.12), Color(0.98, 0.72, 0.4), 7, 18, Vector3.RIGHT)
+				m.body([Vector3(0, 0.9, -0.55), Vector3(0, 0.9, -0.74), Vector3(0, 0.9, -0.95), Vector3(0, 0.9, -0.97)],
+						[Vector2(0.1, 0.1), Vector2(0.13, 0.13), Vector2(0.17, 0.17), Vector2(0.11, 0.11)], Color(0.2, 0.1, 0.08), NONE, 0, 16))
+			S.ball(gun, Vector3(0.2, 0.2, 0.06), Color(1.0, 0.7, 0.3), Vector3(0, 0.9, -0.97), 1.8)
+			Sculpt.part(root, "bombardier_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.74, -0.5), Vector3(0.66, 0.52, 0.6), rust))
+			var head := _joint(root, root, "heads", Vector3(0, 0.76, -0.78))
+			Sculpt.part(head, "bombardier_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.14), Vector3(0.5, 0.42, 0.52), rust.lightened(0.06))
+				_feelers(m, Vector3(0, 0.1, -0.25), rust.darkened(0.25), 0.8, 0.032)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.13, -0.06, -0.34), Vector3(side * 0.17, -0.08, -0.5), Vector3(side * 0.03, -0.08, -0.6)], 0.045, 0.01, BLACK, 7))
+			_eyes(head, Vector3(0, 0.07, -0.2), 0.2, Vector3(0.17, 0.2, 0.18), Color(0.08, 0.07, 0.1), Color(0.75, 0.8, 0.95))
+			_legs(root, root, "bombardier", 6, 0.55, 0.95, 0.85, rust.darkened(0.08), 0.07)
 		"ladybug":
 			var red := Color(0.82, 0.07, 0.05)
 			var tail := _joint(root, root, "tails", Vector3(0, 0.62, -0.25))
