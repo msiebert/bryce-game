@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 --script res://tests/smoke.gd
 ## Add "-- --part=bugs", "bosses" or "rules" to run one part, e.g. side by side.
 
+const Fx = preload("res://scripts/fx.gd")
 const Data = preload("res://scripts/data.gd")
 
 var game
@@ -50,6 +51,7 @@ func _run() -> void:
 		await frames(2)
 		_sounds()
 		await _music()
+		await _teammates()
 		await _views()
 		await _menus()
 		await _rules()
@@ -297,6 +299,61 @@ func _views() -> void:
 	game.pads[0].first_person = false
 	await frames(3)
 	check(p.paws == null and body.layers == 1, "back to third person")
+	game.to_title()
+	await frames(2)
+
+
+## Computer teammates share one screen with the human and pull their weight.
+func _teammates() -> void:
+	var everyone: Array = game.pads
+	game.pads = everyone.slice(0, 1)  # the rest have gone home
+	game.to_select(false)
+	await frames(2)
+	game.helpers = 0
+	await _tap(0, "ult")
+	check(game.helpers == 1 and game.helper_picks().size() == 1, "a button on the select screen adds a teammate")
+	game.helpers = 3
+	game.menus.picks[0].bug = "mantis"
+	var mates: Array = game.helper_picks()
+	var roles := {}
+	for mate in mates:
+		roles[Data.BUGS[mate.bug].role] = true
+	check(mates.size() == 4 - game.pads.size() and roles.size() == mates.size(), "teammates bring different roles")
+	game.next_boss = "dog"
+	game.start_match([{"bug": "mantis", "shared": 0}, {"bug": "ladybug", "shared": 0, "cpu": true}, {"bug": "stag", "shared": 1, "cpu": true}, {"bug": "firefly", "shared": 0, "cpu": true}])
+	check(game.players[0].camera != null and game.players.slice(1).all(func(m) -> bool: return m.camera == null), "one human gets the whole screen")
+	game.event_timer = 999.0
+	game.wave_timer = 999.0
+	game.ambient_timer = 999.0
+	for e in game.enemies.duplicate():
+		e.queue_free()
+	game.enemies.clear()
+	var me = game.players[0]
+	me.position = Vector3(18, 0, 0)
+	await frames(420)
+	for mate in game.players.slice(1):
+		check(mate.position.distance_to(me.position) < 12.0, mate.bug_id + " keeps up with its human")
+	for i in 3:
+		game.spawn_enemy("grub", me.position + Vector3(6, 0, i * 2 - 2))
+	await frames(600)
+	check(not game.enemies.any(func(e) -> bool: return e.id == "grub"), "teammates deal with bugs nearby")
+	me.take_damage(99999.0, me.position, "air", null)
+	check(me.downed, "the human goes down")
+	await frames(330)
+	check(not me.downed, "a teammate gets them back up")
+	Fx.warn_circle(game.world, game.players[2].position, 4.0, 2.0)
+	var spot: Vector3 = game.players[2].position
+	await frames(110)
+	check(game.players[2].position.distance_to(spot) > 3.0, "a teammate steps out of a marked spot")
+	game.start_boss()
+	var full: float = game.boss.hp
+	for step in 1500:
+		me.hp = me.max_hp
+		await physics_frame
+	check(game.boss.hp < full * 0.97, "teammates hurt the boss (%d%% left)" % int(100.0 * game.boss.hp / full))
+	game.helpers = 0
+	game.next_boss = ""
+	game.pads = everyone
 	game.to_title()
 	await frames(2)
 

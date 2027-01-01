@@ -17,6 +17,7 @@ const Boss = preload("res://scripts/boss.gd")
 const Atmosphere = preload("res://scripts/atmosphere.gd")
 const Gear = preload("res://scripts/gear.gd")
 const Backyard = preload("res://scripts/backyard.gd")
+const Cpu = preload("res://scripts/cpu.gd")
 const Camps = preload("res://scripts/camps.gd")
 const Events = preload("res://scripts/events.gd")
 
@@ -26,6 +27,9 @@ const EVENT_EVERY := 55.0
 
 var state := "title"
 var pads: Array = []
+var helpers := 0  # computer teammates asked for on the select screen
+var helper_turn := 0  # so a different set comes along each time
+var minds: Array = []  # and their pads during a match
 var players: Array = []
 var enemies: Array = []
 var boss = null
@@ -110,6 +114,7 @@ func _new_world() -> void:
 	camps = Camps.new(self)
 	boons = []
 	players = []
+	minds = []
 	enemies = []
 	loot = []
 	buried = []
@@ -147,6 +152,7 @@ func to_select(tutorial: bool) -> void:
 	_clear_screens()
 	_new_world()
 	tutorial_pending = tutorial
+	helper_turn += 1
 	state = "select"
 	menus.show_screen("select")
 
@@ -157,7 +163,26 @@ func try_start() -> void:
 	for pick in menus.picks:
 		if not pick.ready:
 			return
-	start_match(menus.picks, tutorial_pending)
+	start_match(menus.picks + ([] if tutorial_pending else helper_picks()), tutorial_pending)
+
+
+## Computer teammates that go with what the humans have picked.
+func helper_picks() -> Array:
+	var taken: Array = menus.picks.map(func(pick: Dictionary) -> String: return pick.bug)
+	return Cpu.line_up(Data, taken, mini(helpers, 4 - taken.size()), helper_turn).map(func(id: String) -> Dictionary:
+		return {"bug": id, "shared": 1 if Data.BUGS[id].role in ["tank", "front"] else 0, "cpu": true})
+
+
+func humans() -> Array:
+	return players.filter(func(p) -> bool: return not p.cpu)
+
+
+## How strong the team counts as. Computer teammates count for about half.
+func team_size() -> float:
+	var all := 0.0
+	for p in players:
+		all += 0.55 if p.cpu else 1.0
+	return all
 
 
 func start_match(picks: Array, tutorial := false) -> void:
@@ -168,7 +193,11 @@ func start_match(picks: Array, tutorial := false) -> void:
 	state = "tutorial" if tutorial else "prep"
 	for i in picks.size():
 		var p = Player.new()
-		p.setup(self, pads[i], i, picks[i].bug, picks[i].shared)
+		var pad = pads[i] if not picks[i].get("cpu", false) else Cpu.new(self)
+		if pad.cpu:
+			pad.me = p
+			minds.append(pad)
+		p.setup(self, pad, i, picks[i].bug, picks[i].shared)
 		var angle := TAU * i / 4.0 + PI / 4.0
 		p.position = Vector3(cos(angle) * 5.0, 0, sin(angle) * 5.0)
 		p.yaw = 0.0
@@ -216,7 +245,7 @@ func _build_split_screen() -> void:
 	back.color = Color.BLACK
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screens.add_child(back)
-	var count := players.size()
+	var count := humans().size()  # they come first in the list
 	Atmosphere.share_shadows(get_tree(), count)
 	for i in count:
 		var holder := SubViewportContainer.new()
@@ -285,7 +314,7 @@ func start_boss() -> void:
 	boss = Boss.new()
 	boss.position = Vector3(0, 0, -14)
 	world.add_child(boss)
-	boss.setup_boss(self, boss_id, players.size())
+	boss.setup_boss(self, boss_id, team_size())
 	for i in players.size():
 		var p = players[i]
 		p.revive(1.0)
@@ -364,6 +393,8 @@ func join(device: int):
 func _physics_process(delta: float) -> void:
 	for pad in pads:
 		pad.poll()
+	for mind in minds:
+		mind.poll()
 	if state in ["title", "select", "results"] or get_tree().paused:
 		var before: String = menus.screen
 		for i in pads.size():
@@ -445,7 +476,7 @@ func _run_prep(delta: float) -> void:
 	_dig()
 	for item in loot.duplicate():
 		item.node.get_child(0).position.y = sin(Time.get_ticks_msec() / 350.0 + item.node.position.x) * 0.15
-		for p in players:
+		for p in humans():
 			if p.downed or not _wants(p, item):
 				continue
 			var gap: float = p.position.distance_to(item.node.position - Vector3(0, 1.1, 0))
@@ -579,7 +610,7 @@ func _bury(at: Vector3) -> void:
 
 func _dig() -> void:
 	for mound in buried.duplicate():
-		for p in players:
+		for p in humans():
 			if not p.downed and p.position.distance_to(Vector3(mound.position.x, 0, mound.position.z)) < 1.6:
 				buried.erase(mound)
 				mound.queue_free()
@@ -693,7 +724,7 @@ func _drop_loot(at: Vector3, kind := "", type := "stat") -> void:
 	var book: Dictionary = {"stat": Icons.STATS, "power": Data.POWERUPS, "charm": Gear.CHARMS, "part": Gear.WEAPONS}[type]
 	if type == "charm" and kind == "":
 		# Only charms that somebody still needs.
-		var wanted := book.keys().filter(func(id: String) -> bool: return players.any(func(p) -> bool: return not p.charms.has(id)))
+		var wanted := book.keys().filter(func(id: String) -> bool: return humans().any(func(p) -> bool: return not p.charms.has(id)))
 		if wanted.is_empty():
 			type = "power"
 			book = Data.POWERUPS
@@ -740,6 +771,10 @@ func _collect(p, item: Dictionary) -> void:
 	match item.type:
 		"stat":
 			p.add_patch(item.kind)
+			# Computer teammates keep pace with what the humans find.
+			for mate in players:
+				if mate.cpu and randf() < 1.0 / humans().size():
+					mate.add_patch(item.kind)
 			color = Icons.STATS[item.kind].color
 			sfx.play("pickup")
 		"power":
@@ -767,7 +802,7 @@ func _stock_parts() -> void:
 	for weapon in Gear.WEAPONS:
 		for number in 3:
 			var kind := "%s %d" % [weapon, number]
-			var wanted := players.any(func(p) -> bool: return p.wants_part(weapon, number))
+			var wanted := humans().any(func(p) -> bool: return p.wants_part(weapon, number))
 			var out := loot.any(func(item: Dictionary) -> bool: return item.kind == kind)
 			var hidden := enemies.any(func(e) -> bool: return e.hides == kind)
 			if not wanted or out or hidden:
@@ -950,7 +985,7 @@ func _build_results() -> void:
 		if best and titles[best.index].size() < 3:
 			titles[best.index].append(rule[0])
 	for p in players:
-		results.append({"index": p.index, "bug": p.info.name, "color": p.color, "points": p.total_score(),
+		results.append({"index": p.index, "tag": p.tag(), "bug": p.info.name, "color": p.color, "points": p.total_score(),
 				"titles": titles[p.index],
 				"detail": "Damage %d\nHealing %d\nBlocked %d\nAssists %d   Revives %d" % [
 					int(p.score.damage), int(p.score.healing), int(p.score.blocked), p.score.assists, p.score.revives]})

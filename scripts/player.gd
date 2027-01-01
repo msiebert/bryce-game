@@ -118,12 +118,14 @@ var said := {}
 var score := {"damage": 0.0, "healing": 0.0, "blocked": 0.0, "assists": 0, "revives": 0, "kills": 0,
 		"hits_taken": 0, "loot": 0, "casts": 0, "last_hits": 0, "downs": 0, "combos": 0}
 var _ring: Node3D
+var cpu := false
 
 
 func setup(p_game: Node, p_pad, p_index: int, p_bug: String, shared: int) -> void:
 	game = p_game
 	pad = p_pad
 	index = p_index
+	cpu = pad.cpu
 	bug_id = p_bug
 	info = Data.BUGS[bug_id]
 	role = info.role
@@ -150,17 +152,22 @@ func _ready() -> void:
 	motion = Motion.new(model)
 	motion.heavy = role == "tank"
 	_ring = Fx.hoop(self, Vector3.ZERO, 1.25, Color(color, 0.95))
-	var tag := Label3D.new()
-	tag.text = "P%d" % (index + 1)
-	tag.modulate = color
-	tag.outline_size = 12
-	tag.font_size = 48
-	tag.pixel_size = 0.01
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position.y = 2.9
+	var label := Label3D.new()
+	label.text = tag()
+	label.modulate = color
+	label.outline_size = 12
+	label.font_size = 48
+	label.pixel_size = 0.01
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position.y = 2.9
 	# Each camera skips its own player's tag, so it never fills the screen.
-	tag.layers = 1 << (10 + index)
-	add_child(tag)
+	label.layers = 1 << (10 + index)
+	add_child(label)
+
+
+## What everybody calls this one.
+func tag() -> String:
+	return "CPU" if cpu else "P%d" % (index + 1)
 
 
 func standing() -> bool:
@@ -175,6 +182,8 @@ func power_scale() -> float:
 	var buff := 1.3 if damage_buff_time > 0.0 else 1.0
 	if game.events.kind == "giant":
 		buff *= 1.5
+	if cpu:
+		buff *= 0.6  # teammates help; the humans win it
 	return (0.5 + info.damage * 0.1) * (1.0 + 0.07 * (level - 1) + power_bonus) * buff * _might()
 
 
@@ -1034,7 +1043,7 @@ func add_part(which: String, number: int) -> void:
 	_card("%s BUILT!\n%s. Press %s" % [info_now.name.to_upper(), info_now.desc, pad.label("weapon")], 6.0)
 	Fx.ring(get_parent(), position, 5.0, info_now.color, 0.9)
 	Fx.burst(get_parent(), position + Vector3(0, 1.5, 0), info_now.color, 26, 4.0)
-	game.banner("P%d built the %s!" % [index + 1, info_now.name], 3.5)
+	game.banner("%s built the %s!" % [tag(), info_now.name], 3.5)
 	game.sfx.play("build")
 	pad.rumble(1.0, 0.5)
 

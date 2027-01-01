@@ -108,7 +108,7 @@ func _draw_boss(middle: float) -> void:
 ## Pops in, then fades. With four views it sits just under the line between the
 ## top and bottom ones, clear of the top players' health and abilities.
 func _draw_announcement(middle: float) -> void:
-	var y := size.y / 2.0 + 36.0 if game.players.size() > 2 else size.y * 0.38
+	var y := size.y / 2.0 + 36.0 if game.humans().size() > 2 else size.y * 0.38
 	var text_size := 40
 	while text_size > 22 and _wide(_said, text_size) > size.x * 0.8:
 		text_size -= 2

@@ -141,7 +141,7 @@ func _finish_line() -> void:
 			continue
 		arrived.append(p)
 		if arrived.size() == 1:
-			game.banner("P%d wins the race!" % (p.index + 1), 3.0)
+			game.banner("%s wins the race!" % p.tag(), 3.0)
 			game._drop_loot(p.position, "", "charm")
 			for i in 2:
 				p.add_patch(Icons.STATS.keys().pick_random())
@@ -149,7 +149,7 @@ func _finish_line() -> void:
 			p.add_patch(Icons.STATS.keys().pick_random())
 		Fx.ring(game.world, p.position, 4.0, goal.color, 0.6)
 		game.sfx.play("charm")
-	if arrived.size() >= game.players.size():
+	if game.humans().all(arrived.has):
 		left = 0.0
 
 

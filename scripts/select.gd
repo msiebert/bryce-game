@@ -6,6 +6,7 @@ const Motion = preload("res://scripts/motion.gd")
 
 const CARD := Vector2(366, 634)
 const TOP := 84.0
+const MATE := Vector2(196, 250)
 const MODEL := Vector2(366, 262)
 const FACE := 62.0
 const ROLE_ICONS := {"tank": "cap", "front": "slash", "healer": "wind", "support": "boost"}
@@ -74,10 +75,32 @@ func _draw() -> void:
 	if count < 4:
 		_write("Press A or Enter to join", Vector2(size.x - 40, 50), 20, UI.SOFT, HORIZONTAL_ALIGNMENT_RIGHT, 320)
 	var gap := 20.0
-	var left := (size.x - count * CARD.x - (count - 1) * gap) / 2.0
+	var mates: Array = [] if menus.game.tutorial_pending else menus.game.helper_picks()
+	var wide := count * CARD.x + (count - 1) * gap + mates.size() * (MATE.x + gap)
+	var left := (size.x - wide) / 2.0
 	for i in count:
 		_draw_card(i, Vector2(left + i * (CARD.x + gap), TOP))
+	for k in mates.size():
+		_draw_mate(count + k, mates[k].bug, Vector2(left + count * (CARD.x + gap) + k * (MATE.x + gap), TOP + (CARD.y - MATE.y) / 2.0))
+	if count < 4 and not menus.game.tutorial_pending:
+		_key(menus.game.pads[0].label("ult"), Vector2(52, 44))
+		_write("Computer teammates: %d" % mates.size(), Vector2(76, 50), 22, Color.WHITE)
 	_draw_roster()
+
+
+## A computer teammate. They pick for themselves, to go with what you have.
+func _draw_mate(i: int, id: String, at: Vector2) -> void:
+	var info: Dictionary = Data.BUGS[id]
+	var role: Dictionary = Data.ROLES[info.role]
+	var middle := at.x + MATE.x / 2.0
+	draw_rect(Rect2(at, MATE), Color(0.07, 0.1, 0.15, 0.82))
+	draw_rect(Rect2(at, Vector2(MATE.x, 5)), Data.PLAYER_COLORS[i])
+	_write("CPU", at + Vector2(14, 34), 24, Data.PLAYER_COLORS[i].lightened(0.2))
+	var face := Vector2(128, 128)
+	draw_rect(Rect2(Vector2(middle - 64, at.y + 48), face), Color(role.color, 0.18))
+	draw_texture_rect(_faces[id].get_texture(), Rect2(Vector2(middle - 64, at.y + 48), face), false)
+	_write(info.name.to_upper(), Vector2(middle, at.y + 206), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, MATE.x - 10)
+	_write(role.name, Vector2(middle, at.y + 232), 18, role.color, HORIZONTAL_ALIGNMENT_CENTER, MATE.x)
 
 
 func _draw_card(i: int, at: Vector2) -> void:

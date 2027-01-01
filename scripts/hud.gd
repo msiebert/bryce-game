@@ -69,7 +69,7 @@ func _process(_delta: float) -> void:
 	else:
 		for p in game.players:
 			if p != player and p.downed and player.position.distance_to(p.position) < 2.8:
-				_center.text = "Hold %s to revive P%d" % [player.pad.label("interact"), p.index + 1]
+				_center.text = "Hold %s to revive %s" % [player.pad.label("interact"), p.tag()]
 			elif p != player and p.ball_time > 0.0 and player.riding != p and player.position.distance_to(p.position) < 4.0:
 				_center.text = "Press %s to ride" % player.pad.label("interact")
 

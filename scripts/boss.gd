@@ -31,7 +31,7 @@ var _was_at := Vector3.ZERO
 var haste := 1.0  # below 1 means shorter waits between attacks
 
 
-func setup_boss(p_game: Node, p_id: String, player_count: int) -> void:
+func setup_boss(p_game: Node, p_id: String, team: float) -> void:
 	game = p_game
 	id = p_id
 	is_boss = true
@@ -43,7 +43,7 @@ func setup_boss(p_game: Node, p_id: String, player_count: int) -> void:
 	var growth: float = levels / maxi(1, game.players.size())
 	# The boss grows far less than the team does, so time spent levelling pays off.
 	# Each extra player makes the boss tougher, harder hitting and busier.
-	var extra := player_count - 1
+	var extra := team - 1.0
 	var mode: Dictionary = Data.DIFFICULTY[game.difficulty]
 	haste = (1.0 - 0.08 * extra) * mode.wait
 	max_hp = info.health * 720.0 * (1.0 + 0.9 * extra) * (1.0 + 0.02 * growth) * mode.health

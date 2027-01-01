@@ -42,6 +42,8 @@ Press A on a controller (or Enter on the keyboard) to join.
 
 One player can use the keyboard.
 
+Short of friends? Press Y (I on the keyboard) while choosing bugs to add up to three computer teammates.
+
 ## Tests
 
 Run from this folder. The test parts are independent and can run side by side.

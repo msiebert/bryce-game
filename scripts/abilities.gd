@@ -127,9 +127,11 @@ static func basic(p) -> void:
 		var to: Vector3 = target.position + Vector3(0, 0.8 if not target.is_boss else 3.0, 0) if target else from + p.forward() * reach
 		var tint: Color = {"firefly": Color(1.0, 0.95, 0.3), "spider": Color(0.95, 0.95, 1.0)}.get(p.bug_id, Color(0.3, 0.9, 1.0))
 		p.game.sfx.play("spit")
+		var mark: WeakRef = weakref(target)  # it may die before the shot gets there
 		Fx.lob(world, from, to, tint, 0.35, 0.18, func() -> void:
-			if is_instance_valid(target) and target.alive():
-				target.take_hit(16.0 * p.power_scale(), p)
+			var struck = mark.get_ref()
+			if struck and struck.alive():
+				struck.take_hit(16.0 * p.power_scale(), p)
 				p.game.sfx.play("splat"), 0.3)
 		return
 	p.game.sfx.play("swing")
@@ -151,16 +153,18 @@ static func _boiling_shot(p, target: Node3D) -> void:
 	var wide := Vector3(randf_range(-0.35, 0.35), randf_range(-0.25, 0.25), randf_range(-0.35, 0.35))
 	var to: Vector3 = target.position + Vector3(0, 3.0 if target.is_boss else 0.7, 0) if target else from + p.forward() * p.info.reach
 	var hot: bool = p.boil_time > 0.0
+	var mark: WeakRef = weakref(target)
 	p.game.sfx.play("pop", randf_range(0.92, 1.1) * (1.15 if hot else 1.0))
 	if not p.paws:
 		Fx.burst(world, from, Color(1.0, 0.92, 0.8, 0.8), 1, 0.5)
 	Fx.lob(world, from, to + wide, Color(1.0, 0.55, 0.15) if hot else Color(1.0, 0.75, 0.4), 0.34 if hot else 0.27, clampf(from.distance_to(to) / 50.0, 0.05, 0.2), func() -> void:
-		if is_instance_valid(target) and target.alive():
-			target.take_hit(p.info.shot * p.power_scale(), p)
+		var struck = mark.get_ref()
+		if struck and struck.alive():
+			struck.take_hit(p.info.shot * p.power_scale(), p)
 		if hot:
 			Fx.ring(world, to, 1.9, Color(1.0, 0.6, 0.2, 0.7), 0.2)
 			for e in enemies_within(p, to, 1.9):
-				if e != target:
+				if e != struck:
 					e.take_hit(p.info.shot * 0.6 * p.power_scale(), p), 0.1)
 
 

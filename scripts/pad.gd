@@ -5,6 +5,7 @@ extends RefCounted
 const KEYBOARD := -1
 
 var device := KEYBOARD
+var cpu := false  # a computer teammate, see cpu.gd
 var move := Vector2.ZERO
 var look := Vector2.ZERO
 var sensitivity := 1.0

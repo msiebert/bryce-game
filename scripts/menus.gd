@@ -144,6 +144,10 @@ func _choose(item: String) -> void:
 
 func _handle_select(pad, index: int) -> void:
 	var pick: Dictionary = picks[index]
+	if pad.pressed("ult") and not game.tutorial_pending and picks.size() < 4:
+		game.helpers = (mini(game.helpers, 4 - picks.size()) + 1) % (5 - picks.size())
+		game.sfx.play("ok")
+		return
 	if pad.pressed("basic"):
 		pad.first_person = not pad.first_person
 		game.sfx.play("move")
@@ -250,7 +254,7 @@ func _build_results() -> void:
 		var card := UI.panel(cards, UI.PANEL, entry.color)
 		card.custom_minimum_size = Vector2(300, 0)
 		var inner := UI.column(card, 4)
-		UI.label(inner, "P%d  %s" % [entry.index + 1, entry.bug], 22, entry.color.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER)
+		UI.label(inner, "%s  %s" % [entry.tag, entry.bug], 22, entry.color.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER)
 		UI.label(inner, str(entry.points), 48, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		for title in entry.titles:
 			UI.label(inner, title, 18, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
