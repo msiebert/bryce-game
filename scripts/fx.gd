@@ -4,12 +4,21 @@ extends RefCounted
 const S = preload("res://scripts/shapes.gd")
 
 
+## Self-lit colors, deepened so film tonemapping does not fade red to salmon.
+## They stay under the bloom threshold, so warnings keep crisp edges.
+static func lit(color: Color) -> Color:
+	var top := maxf(0.001, maxf(color.r, maxf(color.g, color.b)))
+	var deepen := func(channel: float) -> float: return channel * (0.45 + 0.55 * channel / top) * 1.12
+	return Color(deepen.call(color.r), deepen.call(color.g), deepen.call(color.b), color.a)
+
+
 static func _flat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = color
+	m.albedo_color = lit(color)
+	m.disable_fog = true  # warnings stay clear at any distance
 	return m
 
 
@@ -44,7 +53,7 @@ static func hoop(parent: Node, pos: Vector3, radius: float, color: Color, thickn
 static func ring(parent: Node, pos: Vector3, radius: float, color: Color, seconds := 0.45) -> void:
 	var node := hoop(parent, pos, radius, color, maxf(0.15, radius * 0.07))
 	node.scale = Vector3.ONE * 0.2
-	var tween := node.create_tween().set_parallel()
+	var tween := node.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
 	tween.tween_property(node, "scale", Vector3.ONE, seconds).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tween.tween_property(node.material_override, "albedo_color:a", 0.0, seconds)
 	tween.chain().tween_callback(node.queue_free)
@@ -57,7 +66,7 @@ static func warn_circle(parent: Node, pos: Vector3, radius: float, seconds: floa
 	hoop(holder, pos, radius, Color(1.0, 0.15, 0.1, 0.95), 0.25)
 	var fill := disc(holder, pos, radius, Color(1.0, 0.2, 0.1, 0.3))
 	fill.scale = Vector3(0.05, 1, 0.05)
-	var tween := holder.create_tween()
+	var tween := holder.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_property(fill, "scale", Vector3.ONE, seconds)
 	tween.tween_callback(holder.queue_free)
 
@@ -74,7 +83,7 @@ static func warn_line(parent: Node, from: Vector3, to: Vector3, width: float, se
 	var fill := S.box(holder, Vector3(width, 0.06, length), Color.WHITE, Vector3.ZERO)
 	fill.material_override = _flat(Color(1.0, 0.15, 0.1, 0.4))
 	fill.scale.x = 0.05
-	var tween := holder.create_tween()
+	var tween := holder.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_property(fill, "scale:x", 1.0, seconds)
 	tween.tween_callback(holder.queue_free)
 
@@ -83,7 +92,7 @@ static func burst(parent: Node, pos: Vector3, color: Color, count := 7, spread :
 	for i in count:
 		var bit := S.ball(parent, Vector3.ONE * randf_range(0.15, 0.35), color, pos, 1.2)
 		var to := pos + Vector3(randf_range(-1, 1), randf_range(0.0, 1.2), randf_range(-1, 1)) * spread
-		var tween := bit.create_tween().set_parallel()
+		var tween := bit.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
 		tween.tween_property(bit, "position", to, 0.35).set_ease(Tween.EASE_OUT)
 		tween.tween_property(bit, "scale", Vector3.ONE * 0.01, 0.35)
 		tween.chain().tween_callback(bit.queue_free)
@@ -103,7 +112,7 @@ static func swipe(parent: Node, pos: Vector3, yaw: float, reach: float, color: C
 		bit.rotation.y = -a
 		bit.material_override = material
 		bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var tween := holder.create_tween().set_parallel()
+	var tween := holder.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
 	tween.tween_property(holder, "scale", Vector3.ONE * 1.2, 0.18)
 	tween.tween_property(material, "albedo_color:a", 0.0, 0.18)
 	tween.chain().tween_callback(holder.queue_free)
@@ -112,7 +121,8 @@ static func swipe(parent: Node, pos: Vector3, yaw: float, reach: float, color: C
 static func text(parent: Node, pos: Vector3, value: String, color: Color, size := 64) -> void:
 	var label := Label3D.new()
 	label.text = value
-	label.modulate = color
+	label.font = preload("res://fonts/hud.tres")
+	label.modulate = lit(color)
 	label.outline_size = 16
 	label.font_size = size
 	label.pixel_size = 0.012
@@ -120,7 +130,7 @@ static func text(parent: Node, pos: Vector3, value: String, color: Color, size :
 	label.no_depth_test = true
 	label.position = pos + Vector3(randf_range(-0.5, 0.5), 2.2, randf_range(-0.5, 0.5))
 	parent.add_child(label)
-	var tween := label.create_tween().set_parallel()
+	var tween := label.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
 	tween.tween_property(label, "position:y", label.position.y + 1.6, 0.8)
 	tween.tween_property(label, "modulate:a", 0.0, 0.8).set_ease(Tween.EASE_IN)
 	tween.tween_property(label, "outline_modulate:a", 0.0, 0.8).set_ease(Tween.EASE_IN)
@@ -130,7 +140,7 @@ static func text(parent: Node, pos: Vector3, value: String, color: Color, size :
 ## Throws a ball along an arc, then calls `landed`.
 static func lob(parent: Node, from: Vector3, to: Vector3, color: Color, size: float, seconds: float, landed: Callable, arc := 2.0) -> void:
 	var shot := S.ball(parent, Vector3.ONE * size, color, from, 0.8)
-	var tween := shot.create_tween()
+	var tween := shot.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(t: float) -> void:
 		shot.position = from.lerp(to, t) + Vector3(0, sin(t * PI) * arc, 0), 0.0, 1.0, seconds)
 	tween.tween_callback(func() -> void:

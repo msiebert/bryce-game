@@ -22,6 +22,14 @@ var whiteout_timer := 0.0
 var team_hits := {}
 var team_bonus_time := 0.0
 var team_cooldown := 0.0
+var swipe_timer := 4.0
+var root_time := 0.0  # held in place by a web
+var act := -1  # the attack being shown, for the animation
+var act_age := 0.0
+var act_wind := 1.0  # seconds from the warning to the hit
+var swipe_age := 10.0
+var _was_at := Vector3.ZERO
+var haste := 1.0  # below 1 means shorter waits between attacks
 
 
 func setup_boss(p_game: Node, p_id: String, player_count: int) -> void:
@@ -29,15 +37,26 @@ func setup_boss(p_game: Node, p_id: String, player_count: int) -> void:
 	id = p_id
 	is_boss = true
 	info = Data.BOSSES[id]
-	max_hp = info.health * 520.0 * (0.4 + 0.6 * player_count)
+	# Bosses keep pace with how much the team grew while gathering.
+	var levels := 0.0
+	for p in game.players:
+		levels += p.level - 1
+	var growth: float = levels / maxi(1, game.players.size())
+	# Each extra player makes the boss tougher, harder hitting and busier.
+	var extra := player_count - 1
+	var mode: Dictionary = Data.DIFFICULTY[game.difficulty]
+	haste = (1.0 - 0.08 * extra) * mode.wait
+	max_hp = info.health * 630.0 * (1.0 + 0.9 * extra) * (1.0 + 0.08 * growth) * mode.health
 	hp = max_hp
 	speed_rating = info.speed
-	power = info.damage * 4.5
+	power = info.damage * 4.8 * (1.0 + 0.05 * extra) * (1.0 + 0.04 * growth) * mode.damage
 	radius = 4.0 if id == "mower" or id == "dog" else 3.0
 	model = Models.boss(id)
 	if id == "mower":
 		model.scale = Vector3.ONE * 0.8
 	add_child(model)
+	motion = Motion.new(model)
+	_was_at = position
 	for i in 2:
 		var node: Node3D = model.get_meta("weak")[i]
 		var label := Label3D.new()
@@ -66,7 +85,8 @@ func _physics_process(delta: float) -> void:
 	team_cooldown -= delta
 	for point in weak_points:
 		point.label.visible = revealed_time > 0.0 and not point.broken
-	_animate()
+	root_time -= delta
+	_animate(delta)
 	_run_pending(delta)
 	if overheat_time > 0.0:
 		overheat_time -= delta
@@ -87,9 +107,10 @@ func _physics_process(delta: float) -> void:
 	var target := _target()
 	if not target:
 		return
+	_swipe(delta)
 	var offset := Vector3(target.position.x - position.x, 0, target.position.z - position.z)
 	rotation.y = lerp_angle(rotation.y, atan2(-offset.x, -offset.z), minf(1.0, delta * 4.0))
-	if offset.length() > radius + 3.0:
+	if offset.length() > radius + 3.0 and root_time <= 0.0:
 		var speed := (1.0 + speed_rating * 0.4) * (0.5 if slow_time > 0.0 else 1.0)
 		if weak_points[0].broken or weak_points[1].broken:
 			speed *= 0.8
@@ -100,17 +121,41 @@ func _physics_process(delta: float) -> void:
 		_attack(target)
 
 
-func _animate() -> void:
-	var hover := id == "winter" or id == "autumn"
-	model.position.y = sin(age * 2.0) * 0.35 + 0.4 if hover else 0.0
-	if id == "mower":
-		model.position.x = sin(age * 45.0) * 0.06
-	if id == "dog":
-		model.position.y = absf(sin(age * 3.0)) * 0.15
-	var i := 0
-	for arm in model.get_meta("arms"):
-		arm.rotation.x = sin(age * 2.5 + i) * 0.25 - (0.9 if busy_time > 0.0 else 0.0)
-		i += 1
+## Anyone who stays up close gets swatted, so nobody can just stand and trade.
+func _swipe(delta: float) -> void:
+	swipe_timer -= delta
+	if swipe_timer > 0.0:
+		return
+	var reach := radius + 3.5
+	var center := Vector3(position.x, 0, position.z)
+	for p in game.standing_players():
+		if Vector2(p.position.x - center.x, p.position.z - center.z).length() <= reach:
+			swipe_timer = (1.4 if hp < max_hp * 0.4 else 2.0) * haste
+			swipe_age = 0.0
+			Fx.warn_circle(get_parent(), center, reach, 0.6)
+			_later(0.6, func() -> void:
+				game.sfx.play("swing", 0.5)
+				_circle_hit(center, reach, power * 0.5, "any", 10.0))
+			return
+
+
+func body_radius() -> float:
+	return {"winter": 2.3, "autumn": 2.1, "dog": 2.7, "mower": 2.9}[id]
+
+
+func body_height() -> float:
+	return 8.0
+
+
+func _animate(delta: float) -> void:
+	var speed := Vector2(position.x - _was_at.x, position.z - _was_at.z).length() / delta
+	_was_at = position
+	act_age += delta
+	swipe_age += delta
+	if act_age > act_wind + 1.2:
+		act = -1
+	var swat := clampf(1.0 - (swipe_age - 0.35) / 0.5, 0.0, 1.0) if swipe_age > 0.35 and swipe_age < 0.85 else 0.0
+	motion.step_boss(delta, id, minf(speed, 12.0), act, clampf(act_age / act_wind, 0.0, 1.0), act_age - act_wind, swat, overheat_time > 0.0)
 
 
 func _keep_in_arena() -> void:
@@ -169,7 +214,7 @@ func _circle_hit(center: Vector3, r: float, damage: float, kind: String, shove :
 func _drop(center: Vector3, r: float, delay: float, damage: float, color: Color, size: Vector3) -> void:
 	Fx.warn_circle(get_parent(), center, r, delay)
 	var falling := Models.S.ball(get_parent(), size, color, center + Vector3(0, 16, 0), 0.4)
-	var tween := falling.create_tween()
+	var tween := falling.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_property(falling, "position:y", 0.5, delay).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tween.tween_callback(falling.queue_free)
 	_later(delay, func() -> void:
@@ -188,11 +233,18 @@ func _cone_hit(dir: Vector3, reach: float, damage: float, shove: float) -> void:
 func _attack(target: Node3D) -> void:
 	attack_count += 1
 	var enraged := hp < max_hp * 0.4
-	attack_timer = (2.2 if enraged else 3.0) - (0.8 if id == "mower" else 0.0)
+	attack_timer = ((1.5 if enraged else 2.2) - (0.5 if id == "mower" else 0.0)) * haste
 	var world := get_parent()
 	var at := Vector3(target.position.x, 0, target.position.z)
 	var dir := Vector3(at.x - position.x, 0, at.z - position.z).normalized()
 	var pick := attack_count % 3
+	# A stuck boss can't lunge, charge or vanish; it uses an attack from where it is.
+	var moving_pick: int = {"dog": 1, "mower": 1, "autumn": 2}.get(id, -1)
+	if root_time > 0.0 and pick == moving_pick:
+		pick = 0
+	act = pick
+	act_age = 0.0
+	act_wind = {"winter": [1.1, 1.4, 1.3], "autumn": [1.3, 0.9, 0.2], "dog": [1.4, 1.2, 1.1], "mower": [1.3, 1.4, 2.0]}[id][pick]
 	game.sfx.play("cast", 0.5)
 	match id:
 		"winter":
@@ -256,7 +308,7 @@ func _attack(target: Node3D) -> void:
 				busy_time = 1.7
 				var start := position
 				var landing := at - dir * 1.0
-				var tween := create_tween()
+				var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 				tween.tween_interval(0.6)
 				tween.tween_method(func(t: float) -> void:
 					position = start.lerp(landing, t) + Vector3(0, sin(t * PI) * 7.0, 0), 0.0, 1.0, 0.6)
@@ -292,7 +344,7 @@ func _attack(target: Node3D) -> void:
 				busy_time = 2.5
 				_later(1.4, func() -> void:
 					game.sfx.play("boss", 1.5)
-					var tween := create_tween()
+					var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 					tween.tween_property(self, "position", end, 0.8)
 					_lane_hit(start, end, 4.0, power * 1.2))
 			elif pick == 2:
@@ -411,6 +463,13 @@ func mark(seconds: float) -> void:
 		visible = true
 
 
+## Holds the boss where it stands. It can still turn and attack.
+func root(seconds: float) -> void:
+	if root_time <= 0.0:
+		game.banner("%s is stuck in the web!" % info.name, 2.0)
+	root_time = maxf(root_time, seconds)
+
+
 func stun(seconds: float) -> void:
 	super.stun(seconds * 0.4)
 
@@ -421,6 +480,11 @@ func push(_velocity: Vector3) -> void:
 
 func _die(_attacker: Node) -> void:
 	pending.clear()
-	visible = false
+	# Topple over before vanishing.
+	visible = true
+	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_property(model, "rotation:z", 1.5, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BOUNCE)
+	tween.tween_property(model, "scale", Vector3.ONE * 0.02, 0.5).set_ease(Tween.EASE_IN)
+	tween.tween_callback(hide)
 	Fx.burst(get_parent(), position + Vector3(0, 4, 0), Color(1.0, 0.85, 0.3), 60, 9.0)
 	game.boss_died()

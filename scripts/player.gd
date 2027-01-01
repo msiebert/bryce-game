@@ -5,6 +5,19 @@ const Data = preload("res://scripts/data.gd")
 const Models = preload("res://scripts/models.gd")
 const Fx = preload("res://scripts/fx.gd")
 const Abilities = preload("res://scripts/abilities.gd")
+const Motion = preload("res://scripts/motion.gd")
+const UltFx = preload("res://scripts/ultfx.gd")
+
+# How much of each it takes to fill the ultimate bar from empty.
+const ULT_DAMAGE := 1800.0
+const ULT_HEALING := 700.0
+const ULT_BLOCKED := 600.0
+const ULT_SECONDS := 150.0  # a slow trickle, so nobody is ever stuck
+
+# A jump peaks about 2.6 up: enough for every rock and twig in the yard.
+const JUMP_SPEED := 11.8
+const GRAVITY := 27.0
+const AIR_SAFE := 0.7  # this high up, attacks along the ground miss
 
 const CAMERA_DISTANCE := 9.5
 const MAX_LEVEL := 8
@@ -17,7 +30,16 @@ var info: Dictionary
 var role := "front"
 var ability_list: Array = []  # [move 1, move 2, shared, ultimate]
 var cooldowns := [0.0, 0.0, 0.0, 0.0]
+var ult_charge := 0.0  # 0 to 1; the ultimate needs a full bar
+var ult_lock := 0.0  # no charging while an ultimate is still going
+var fov_kick := 0.0
+var _counted := {"damage": 0.0, "healing": 0.0, "blocked": 0.0}
 var model: Node3D
+var motion: Motion
+var fall := 0.0  # speed up (+) or down (-)
+var grounded := true
+var jump_wish := 0.0  # remembers a press made just before landing
+var ledge_time := 0.0  # a moment to still jump after stepping off an edge
 var camera: Camera3D
 var color := Color.WHITE
 
@@ -31,6 +53,7 @@ var haste_bonus := 0.0
 var health_bonus := 0.0
 var speed_bonus := 0.0
 var powerups: Array = []
+var picked := {}  # when each stat (or "powerup") was last picked up, for the HUD
 
 var yaw := 0.0
 var pitch := -0.42
@@ -101,6 +124,8 @@ func _ready() -> void:
 	add_child(shape)
 	model = Models.bug(bug_id)
 	add_child(model)
+	motion = Motion.new(model)
+	motion.heavy = role == "tank"
 	_ring = Fx.hoop(self, Vector3.ZERO, 1.25, Color(color, 0.95))
 	var tag := Label3D.new()
 	tag.text = "P%d" % (index + 1)
@@ -130,6 +155,10 @@ func power_scale() -> float:
 
 func help_scale() -> float:
 	return (0.5 + info.help * 0.08) * (1.0 + 0.07 * (level - 1) + power_bonus)
+
+
+func airborne() -> bool:
+	return not grounded and position.y > AIR_SAFE
 
 
 func move_speed() -> float:
@@ -173,16 +202,20 @@ func _physics_process(delta: float) -> void:
 		wish = Vector3(m.x, 0, m.y).rotated(Vector3.UP, yaw)
 		_actions(delta, wish)
 	_move(delta, wish)
-	_animate(wish)
+	_animate(delta, wish)
 	_update_camera(delta)
 
 
 func _tick_timers(delta: float) -> void:
 	for i in 4:
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
+	_charge_ultimate(delta)
+	fov_kick = maxf(0.0, fov_kick - delta * 1.6)
 	swing_time -= delta
 	basic_timer -= delta
 	dodge_timer -= delta
+	jump_wish -= delta
+	ledge_time = 0.1 if grounded else ledge_time - delta
 	invulnerable -= delta
 	shield_time -= delta
 	speed_time -= delta
@@ -207,6 +240,28 @@ func _tick_timers(delta: float) -> void:
 			Abilities.flurry_hit(self)
 
 
+## Fills the ultimate bar from what this bug has done since the last step.
+func _charge_ultimate(delta: float) -> void:
+	var gained := delta / ULT_SECONDS
+	for stat in [["damage", ULT_DAMAGE], ["healing", ULT_HEALING], ["blocked", ULT_BLOCKED]]:
+		gained += maxf(0.0, score[stat[0]] - _counted[stat[0]]) / stat[1]
+		_counted[stat[0]] = score[stat[0]]
+	ult_lock -= delta
+	if ult_lock <= 0.0 and not downed and game.state != "results":
+		add_charge(minf(gained, 0.25))
+
+
+func add_charge(amount: float) -> void:
+	if ult_charge >= 1.0:
+		return
+	ult_charge = minf(1.0, ult_charge + amount)
+	if ult_charge >= 1.0:
+		Fx.text(get_parent(), position, "ULT READY!", Color(1.0, 0.85, 0.2), 80)
+		Fx.ring(get_parent(), position, 2.5, Color(1.0, 0.85, 0.2), 0.6)
+		game.sfx.play("levelup", 1.6)
+		pad.rumble(0.5, 0.2)
+
+
 func _look(delta: float) -> void:
 	yaw -= pad.look.x * 2.8 * pad.sensitivity * delta
 	var vertical: float = pad.look.y * (-1.0 if pad.invert_y else 1.0)
@@ -214,6 +269,10 @@ func _look(delta: float) -> void:
 
 
 func _actions(delta: float, wish: Vector3) -> void:
+	if pad.pressed("jump") and not _busy_hands():
+		jump_wish = 0.13
+	if jump_wish > 0.0 and ledge_time > 0.0:
+		_jump()
 	if pad.pressed("dodge") and dodge_timer <= 0.0 and dash_data.is_empty() and ball_time <= 0.0:
 		_dodge(wish)
 	if pad.held("basic") and basic_timer <= 0.0 and ball_time <= 0.0:
@@ -233,13 +292,22 @@ func _actions(delta: float, wish: Vector3) -> void:
 func try_ability(slot: int) -> bool:
 	if downed or cooldowns[slot] > 0.0 or flurry > 0 or ball_time > 0.0 or not dash_data.is_empty():
 		return false
+	if slot == 3 and ult_charge < 1.0:
+		return false
 	var ability: Dictionary = ability_list[slot]
 	var bonus := _combo_for(ability.kind)
 	if not Abilities.cast(self, ability, bonus):
 		return false
-	cooldowns[slot] = ability.cd * maxf(0.5, 1.0 - haste_bonus - 0.03 * (level - 1))
+	if slot == 3:
+		ult_charge = 0.0
+		ult_lock = UltFx.duration(ability)
+		fov_kick = 1.0
+		UltFx.play(self, ability)
+	else:
+		cooldowns[slot] = ability.cd * maxf(0.5, 1.0 - haste_bonus - 0.03 * (level - 1))
 	score.casts += 1
 	swing_time = 0.3
+	motion.cast()
 	chain.append({"what": ability.kind, "time": 3.0})
 	if slot == 3:
 		game.sfx.play("ult")
@@ -308,18 +376,78 @@ func _basic() -> void:
 		rate *= lerpf(0.4, 0.75, hp / max_hp)
 	basic_timer = rate
 	swing_time = 0.22
+	motion.strike(minf(0.32, rate))
 	chain.append({"what": "basic", "time": 2.0})
 	Abilities.basic(self)
+
+
+## On a controller, A also revives and hops on. Those come first.
+func _busy_hands() -> bool:
+	if ball_time > 0.0 or flurry > 0 or counter_time > 0.0 or not dash_data.is_empty():
+		return true
+	if not pad.pressed("interact"):
+		return false
+	for p in game.players:
+		if p != self and (p.downed and position.distance_to(p.position) < 2.8 or p.ball_time > 0.0 and position.distance_to(p.position) < 4.0):
+			return true
+	return false
+
+
+func _jump() -> void:
+	jump_wish = 0.0
+	ledge_time = 0.0
+	grounded = false
+	fall = JUMP_SPEED
+	motion.leap()
+	Fx.ring(get_parent(), position, 1.2, Color(0.9, 0.9, 0.8, 0.5), 0.25)
+	game.sfx.play("dodge", 1.5)
+
+
+## Falls, lands and slides along whatever is solid.
+func _slide(delta: float, motion_wanted: Vector3) -> void:
+	# Fliers flutter down more gently.
+	fall = maxf(fall - GRAVITY * (0.75 if flying() and fall < 0.0 else 1.0) * delta, -30.0)
+	velocity = Vector3(motion_wanted.x, fall, motion_wanted.z)
+	move_and_slide()
+	position.y = maxf(position.y, 0.0)
+	grounded = is_on_floor() or position.y <= 0.001
+	if grounded and fall < 0.0:
+		fall = 0.0
+
+
+## Bodies are solid: small bugs get shoved aside, a boss has to be walked round.
+func _bump() -> void:
+	if not dash_data.is_empty() or ball_time > 0.0 or dodge_time > 0.0 or flurry > 0:
+		return
+	for e in game.targets():
+		if e == held_enemy or position.y > e.position.y + e.body_height() or e.position.y > position.y + 2.0:
+			continue
+		var away := Vector3(position.x - e.position.x, 0, position.z - e.position.z)
+		var gap: float = e.body_radius() + 0.5
+		var distance := away.length()
+		if distance >= gap or distance < 0.01:
+			continue
+		var shove := away / distance * (gap - distance)
+		if e.is_boss or e.info.get("static", false):
+			move_and_collide(shove)
+		else:
+			e.position -= shove * 0.7
+			move_and_collide(shove * 0.3)
 
 
 func _dodge(wish: Vector3) -> void:
 	var nimble := bug_id == "mantis"
 	var heavy := role == "tank"
 	dodge_timer = 1.1
-	dodge_time = 0.14 if heavy else (0.26 if nimble else 0.2)
-	invulnerable = maxf(invulnerable, 0.25 if heavy else (0.5 if nimble else 0.35))
-	dodge_dir = (wish if wish.length() > 0.2 else forward()).normalized() * (11.0 if heavy else (20.0 if nimble else 17.0))
+	dodge_time = 0.22 if heavy else (0.26 if nimble else 0.2)
+	invulnerable = maxf(invulnerable, 0.4 if heavy else (0.5 if nimble else 0.35))
+	dodge_dir = (wish if wish.length() > 0.2 else forward()).normalized() * (18.0 if heavy else (20.0 if nimble else 17.0))
+	motion.roll(dodge_dir.normalized().rotated(Vector3.UP, -facing))
 	game.sfx.play("dodge", 0.7 if heavy else 1.0)
+	if heavy:
+		for e in game.targets():
+			if not e.is_boss and e.position.distance_to(position) < e.radius + 2.5:
+				e.push((e.position - position).normalized() * 14.0)
 
 
 func dash(data: Dictionary) -> void:
@@ -332,29 +460,28 @@ func dash(data: Dictionary) -> void:
 
 
 func _move(delta: float, wish: Vector3) -> void:
-	var motion := wish * move_speed()
+	var going := wish * move_speed()
 	if wish.length() > 0.15:
 		facing = lerp_angle(facing, atan2(-wish.x, -wish.z), minf(1.0, delta * 14.0))
 	if ball_time > 0.0:
-		motion = _ball(delta, wish)
+		going = _ball(delta, wish)
 	if counter_time > 0.0 or flurry > 0:
-		motion *= 0.1
+		going *= 0.1
 	if dodge_time > 0.0:
 		dodge_time -= delta
-		motion = dodge_dir
+		going = dodge_dir
 	if not dash_data.is_empty():
-		motion = dash_data.dir * dash_data.speed
-	velocity = motion + knock
-	velocity.y = 0.0
+		going = dash_data.dir * dash_data.speed
+	var push_by := knock
 	knock = knock.move_toward(Vector3.ZERO, 55.0 * delta)
 	var before := position
-	move_and_slide()
-	position.y = 0.0
+	_slide(delta, going + push_by)
+	_bump()
 	position.x = clampf(position.x, -73.5, 73.5)
 	position.z = clampf(position.z, -73.5, 73.5)
 	if game.in_arena_lock():
 		var flat := Vector2(position.x, position.z).limit_length(25.0)
-		position = Vector3(flat.x, 0, flat.y)
+		position = Vector3(flat.x, position.y, flat.y)
 	if not dash_data.is_empty():
 		var moved := Vector2(position.x - before.x, position.z - before.z).length()
 		dash_data.left -= dash_data.speed * delta
@@ -387,7 +514,7 @@ func _try_ride() -> void:
 func _ride() -> void:
 	if not is_instance_valid(riding) or riding.ball_time <= 0.0 or pad.pressed("dodge"):
 		riding = null
-		position.y = 0.0
+		fall = 0.0
 		return
 	var seat := index * TAU / 4.0
 	position = riding.position + Vector3(cos(seat) * 0.6, 2.3, sin(seat) * 0.6)
@@ -396,32 +523,18 @@ func _ride() -> void:
 		_basic()
 
 
-func _animate(wish: Vector3) -> void:
+func _animate(delta: float, wish: Vector3) -> void:
 	model.rotation.y = facing
-	var walking := wish.length() > 0.15
-	var hover: float = 0.35 + sin(age * 4.0) * 0.15 if bug_id in ["firefly", "dragonfly", "hornet", "honeybee", "luna"] else 0.0
-	model.position.y = hover + (absf(sin(age * 14.0)) * 0.12 if walking and hover == 0.0 else 0.0)
-	var i := 0
-	for leg in model.get_meta("legs"):
-		leg.rotation.x = sin(age * 16.0 + (i % 2) * PI) * 0.4 if walking else 0.0
-		i += 1
-	for wing in model.get_meta("wings"):
-		var speed := 8.0 if bug_id == "luna" else 38.0
-		wing.rotation.z = wing.get_meta("side") * sin(age * speed) * (0.45 if bug_id == "luna" else 0.5)
-	var attacking := swing_time > 0.0 or flurry > 0
-	var n := 0
-	for arm in model.get_meta("arms"):
-		arm.rotation.x = -sin(age * 30.0 + n * PI) * 0.8 if attacking else 0.0
-		n += 1
-	model.rotation.x = -0.18 if swing_time > 0.1 and model.get_meta("arms").is_empty() else 0.0
+	if flurry > 0 and motion.strike_age > 0.14:
+		motion.strike(0.16)
+	var hover := 0.35 if bug_id in ["firefly", "dragonfly", "hornet", "honeybee", "luna"] else 0.0
+	motion.step(delta, wish.length() * move_speed(), not grounded, fall, hover)
 	if ball_time > 0.0:
 		model.scale = Vector3.ONE * 2.1
 		model.rotation.x = -age * 9.0
-		model.position.y = 1.4
-	if stance_time > 0.0:
-		model.scale = Vector3.ONE * (1.35 + sin(age * 8.0) * 0.03)
-	elif ball_time <= 0.0:
-		model.scale = Vector3.ONE
+		model.position = Vector3(0, 1.6, 0) - Basis.from_euler(model.rotation) * Vector3(0, 0.75, 0) * 2.1
+	elif stance_time > 0.0:
+		model.scale *= 1.35 + sin(age * 8.0) * 0.03
 
 
 func _update_camera(delta: float) -> void:
@@ -439,6 +552,8 @@ func _update_camera(delta: float) -> void:
 		wanted.y += maxf(0.0, 5.0 - pivot.distance_to(wanted))
 	camera.position = camera.position.lerp(wanted, minf(1.0, delta * 14.0))
 	var aim := pivot + camera_forward() * 1.0
+	# A quick widening of the view sells the moment an ultimate goes off.
+	camera.fov = 68.0 + sin(fov_kick * PI) * 10.0
 	if camera.position.distance_to(aim) > 0.1:
 		camera.look_at(aim)
 
@@ -447,6 +562,7 @@ func snap_camera() -> void:
 	if camera:
 		camera.position = position + Vector3(0, 6, 10).rotated(Vector3.UP, yaw)
 		camera.look_at(position + Vector3(0, 2, 0))
+		camera.reset_physics_interpolation()
 
 
 func push(velocity_change: Vector3) -> void:
@@ -458,7 +574,7 @@ func push(velocity_change: Vector3) -> void:
 func take_damage(amount: float, from: Vector3, kind: String, attacker: Node) -> bool:
 	if downed or invulnerable > 0.0 or riding:
 		return false
-	if flying() and kind == "ground":
+	if kind == "ground" and (flying() or airborne()):
 		return false
 	if flying() and kind == "air":
 		amount *= 1.25
@@ -480,12 +596,17 @@ func take_damage(amount: float, from: Vector3, kind: String, attacker: Node) -> 
 	elif ball_time > 0.0:
 		reduction = 0.3
 	reduction *= game.veil_factor(position)
+	var from_boss: bool = game.boss != null and attacker == game.boss
+	if role == "tank" and from_boss:
+		reduction *= 0.7  # tanks are armoured against bosses
 	if role == "tank":
 		score.blocked += amount * (1.0 - reduction) + amount * 0.25
 	amount *= reduction
 	hp -= amount
 	score.hits_taken += 1
-	invulnerable = 0.25
+	# A longer breather after a boss hit, so attacks can't chain into an instant knockout.
+	invulnerable = 0.6 if from_boss else 0.25
+	motion.flinch()
 	game.sfx.play("hurt")
 	pad.rumble(0.4, 0.15)
 	Fx.text(get_parent(), position, "-%d" % int(amount), Color(1.0, 0.35, 0.3), 56)
@@ -508,15 +629,13 @@ func _go_down() -> void:
 	dash_data = {}
 	held_enemy = null
 	score.downs += 1
-	model.scale = Vector3.ONE
-	model.rotation = Vector3(0, facing, PI)
-	model.position.y = 1.4
 	game.sfx.play("down")
 
 
 func _update_downed(delta: float) -> void:
 	down_timer += delta
-	velocity = Vector3.ZERO
+	_slide(delta, Vector3.ZERO)
+	motion.step_downed(delta, facing, down_timer)
 	# Gathering phase: get back up on your own. Boss fight: a friend must help,
 	# except that a solo player gets one free recovery.
 	if not game.boss and down_timer > 8.0:
@@ -610,29 +729,27 @@ func gain_xp(amount: int) -> void:
 
 
 ## City Trial style patches picked up around the yard.
-func add_patch(kind: String) -> String:
+func add_patch(kind: String) -> void:
 	score.loot += 1
+	picked[kind] = age
 	match kind:
 		"cap":
 			power_bonus = minf(0.6, power_bonus + 0.04)
-			return "Power up!"
 		"dew":
 			haste_bonus = minf(0.3, haste_bonus + 0.025)
 			heal(15.0, null)
-			return "Quicker cooldowns!"
 		"heart":
 			health_bonus = minf(0.5, health_bonus + 0.05)
 			max_hp += base_max_hp * 0.05
 			hp = minf(max_hp, hp + base_max_hp * 0.1)
-			return "Health up!"
 		_:
 			speed_bonus = minf(0.3, speed_bonus + 0.03)
-			return "Speed up!"
 
 
 func add_powerup(kind: String) -> void:
 	if powerups.size() < 3:
 		powerups.append(kind)
+		picked["powerup"] = age
 
 
 func use_powerup() -> void:
@@ -646,7 +763,8 @@ func use_powerup() -> void:
 			shield_time = 6.0
 			Fx.ring(get_parent(), position, 2.0, Color(0.8, 0.85, 1.0), 0.8)
 		"sugar":
-			cooldowns = [0.0, 0.0, 0.0, cooldowns[3] * 0.5]
+			cooldowns = [0.0, 0.0, 0.0, 0.0]
+			add_charge(0.3)
 			speed_time = 6.0
 	Fx.text(get_parent(), position, Data.POWERUPS[kind].name + "!", Data.POWERUPS[kind].color, 72)
 	game.sfx.play("heal", 1.3)

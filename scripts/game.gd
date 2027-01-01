@@ -7,6 +7,7 @@ const Fx = preload("res://scripts/fx.gd")
 const S = preload("res://scripts/shapes.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Menus = preload("res://scripts/menus.gd")
+const Icons = preload("res://scripts/icons.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Player = preload("res://scripts/player.gd")
 const Enemy = preload("res://scripts/enemy.gd")
@@ -17,7 +18,6 @@ const WAVE_EVERY := 55.0
 const AMBIENT := 55
 const PODS := 22
 const EVENT_EVERY := 80.0
-const PATCHES := {"cap": Color(0.95, 0.25, 0.25), "dew": Color(1.0, 0.68, 0.1), "heart": Color(1.0, 0.45, 0.65), "wing": Color(0.3, 0.75, 1.0)}
 
 var state := "title"
 var pads: Array = []
@@ -31,7 +31,9 @@ var menus: CanvasLayer
 var world: Node3D
 var screens: CanvasLayer
 var overview: Camera3D
+var yard: Node3D
 var prep_seconds := 360
+var difficulty := "medium"
 var time_left := 0.0
 var clock := 0.0
 var wave := 0
@@ -56,6 +58,7 @@ var _orbit := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	preload("res://scripts/models.gd").warm_up(Data)
 	sfx = Sfx.new()
 	add_child(sfx)
 	overview = Camera3D.new()
@@ -81,7 +84,8 @@ func _new_world() -> void:
 	world = Node3D.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
-	world.add_child(Backyard.new())
+	yard = Backyard.new()
+	world.add_child(yard)
 	players = []
 	enemies = []
 	loot = []
@@ -160,8 +164,8 @@ func start_match(picks: Array, tutorial := false) -> void:
 		for i in PODS:
 			_spawn_pod()
 		for i in 10:
-			_bury(_spot_in(ZONES[2]))
-		event_timer = 70.0
+			_bury(_open_spot(ZONES[2]))
+		event_timer = minf(70.0, prep_seconds * 0.4)  # short matches get one too
 		banner(Data.BOSSES[boss_id].forecast, 7.0)
 	sfx.play("ok", 0.7)
 
@@ -195,6 +199,7 @@ func _build_split_screen() -> void:
 		screens.add_child(holder)
 		var viewport := SubViewport.new()
 		viewport.msaa_3d = Viewport.MSAA_2X
+		viewport.use_debanding = true  # smooth dusk sky
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		holder.add_child(viewport)
 		var camera := Camera3D.new()
@@ -216,10 +221,11 @@ func _build_split_screen() -> void:
 		map.anchor_bottom = 1.0
 		screens.add_child(map)
 		var text := Label.new()
-		text.text = "BUG BACKYARD"
+		text.text = "BOOKER'S\nBUG BASH"
+		text.add_theme_font_override("font", preload("res://fonts/title.tres"))
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		text.add_theme_font_size_override("font_size", 40)
+		text.add_theme_font_size_override("font_size", 60)
 		text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		map.add_child(text)
 	# The main window only shows the split screens, so don't draw the world twice.
@@ -247,6 +253,7 @@ func start_boss() -> void:
 		p.knock = Vector3.ZERO
 		p.yaw = 0.0
 		p.facing = 0.0
+		p.reset_physics_interpolation()
 		p.snap_camera()
 	intro_time = 3.5
 	boss.attack_timer = 5.0
@@ -381,7 +388,7 @@ func _run_prep(delta: float) -> void:
 		start_event(["rain", "golden", "feast"].pick_random())
 	_dig()
 	for item in loot.duplicate():
-		item.node.rotation.y += delta * 3.0
+		item.node.get_child(0).position.y = sin(Time.get_ticks_msec() / 350.0 + item.node.position.x) * 0.15
 		for p in players:
 			if not p.downed and p.position.distance_to(Vector3(item.node.position.x, 0, item.node.position.z)) < 1.8:
 				_collect(p, item)
@@ -418,7 +425,17 @@ func _spawn_ambient() -> void:
 
 
 func _spawn_pod() -> void:
-	spawn_enemy("pod", _spot_in(ZONES.pick_random()), -1)
+	spawn_enemy("pod", _open_spot(ZONES.pick_random()), -1)
+
+
+## A spot with nothing solid on it, for things that stay put.
+func _open_spot(zone: Array) -> Vector3:
+	var spot := _spot_in(zone)
+	for i in 20:
+		if yard.ground(spot) <= 0.0 and yard.push_out(spot, 1.2, false).is_equal_approx(spot):
+			break
+		spot = _spot_in(zone)
+	return spot
 
 
 ## Buried loot: a low mound with a glint. Walk over it to dig it up.
@@ -438,7 +455,7 @@ func _dig() -> void:
 				buried.erase(mound)
 				mound.queue_free()
 				Fx.burst(world, mound.position + Vector3(0, 0.6, 0), Color(0.92, 0.81, 0.55), 16, 3.5)
-				Fx.text(world, p.position, "Buried treasure! " + p.add_patch(PATCHES.keys().pick_random()), Color(1.0, 0.9, 0.4), 56)
+				p.add_patch(Icons.STATS.keys().pick_random())
 				p.add_powerup(Data.POWERUPS.keys().pick_random())
 				sfx.play("pickup", 0.7)
 				break
@@ -536,31 +553,28 @@ func enemy_died(e, attacker) -> void:
 
 
 func _drop_loot(at: Vector3) -> void:
-	var kind: String = PATCHES.keys().pick_random()
-	var tint: Color = PATCHES[kind]
+	var kind: String = Icons.STATS.keys().pick_random()
+	var tint: Color = Icons.STATS[kind].color
 	var node := Node3D.new()
-	node.position = Vector3(clampf(at.x, -72, 72), 0.9, clampf(at.z, -72, 72))
+	at = yard.push_out(Vector3(clampf(at.x, -72, 72), 0, clampf(at.z, -72, 72)), 0.8, true)
+	node.position = Vector3(at.x, yard.ground(at) + 1.1, at.z)
 	world.add_child(node)
-	match kind:
-		"cap":
-			S.cylinder(node, 0.55, 0.25, tint, Vector3.ZERO, 0.6).rotation.x = 1.2
-			S.cylinder(node, 0.36, 0.28, Color(0.92, 0.94, 0.97), Vector3.ZERO, 0.5).rotation.x = 1.2
-		"dew":
-			S.ball(node, Vector3(0.7, 0.85, 0.7), tint, Vector3.ZERO, 1.2)
-		"heart":
-			for side in [-1.0, 1.0]:
-				S.ball(node, Vector3(0.55, 0.55, 0.35), tint, Vector3(side * 0.2, 0.15, 0), 0.9)
-			S.rod(node, Vector3(0, 0.1, 0), Vector3(0, -0.45, 0), 0.34, tint, 0.01)
-		_:
-			for side in [-1.0, 1.0]:
-				S.ball(node, Vector3(0.75, 0.14, 0.35), tint, Vector3(side * 0.34, 0.1, 0), 0.9).rotation.z = side * 0.5
+	# A badge with the stat's icon that always faces the player.
+	var badge := Sprite3D.new()
+	badge.texture = Icons.badge("stat_" + kind, tint)
+	badge.pixel_size = 1.5 / badge.texture.get_width()
+	badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	badge.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	badge.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	node.add_child(badge)
 	loot.append({"node": node, "kind": kind})
 
 
 func _collect(p, item: Dictionary) -> void:
 	loot.erase(item)
 	item.node.queue_free()
-	Fx.text(world, p.position, p.add_patch(item.kind), PATCHES[item.kind], 48)
+	p.add_patch(item.kind)
+	Fx.ring(world, p.position, 1.6, Icons.STATS[item.kind].color, 0.3)
 	sfx.play("pickup")
 
 
@@ -569,6 +583,7 @@ func _collect(p, item: Dictionary) -> void:
 const STEPS := [
 	["move", "Move with the left stick (WASD)"],
 	["basic", "Attack: press %s near a practice aphid"],
+	["jump", "Jump: press %s. Hop over rocks, twigs and ground slams"],
 	["dodge", "Dodge: press %s"],
 	["a1", "First move: press %s"],
 	["a2", "Second move: press %s"],
@@ -596,6 +611,7 @@ func _run_tutorial(delta: float) -> void:
 			t.progress = 0.0
 			# Every ability is ready for the next lesson.
 			p.cooldowns = [0.0, 0.0, 0.0, 0.0]
+			p.ult_charge = 1.0
 			sfx.play("pickup", 1.2)
 
 

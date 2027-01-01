@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const Data = preload("res://scripts/data.gd")
 const UI = preload("res://scripts/ui.gd")
+const Icons = preload("res://scripts/icons.gd")
 
 var game: Node
 var screen := ""
@@ -46,7 +47,7 @@ func _process(_delta: float) -> void:
 func _items() -> Array:
 	match screen:
 		"title":
-			return ["Play", "Tutorial", "Gathering time: %d minutes" % (game.prep_seconds / 60), "Volume: %d%%" % int(round(game.sfx.volume * 100)), "Quit"]
+			return ["Play", "Tutorial", "Gathering time: %d minute%s" % [game.prep_seconds / 60, "" if game.prep_seconds == 60 else "s"], "Difficulty: %s" % Data.DIFFICULTY[game.difficulty].name, "Volume: %d%%" % int(round(game.sfx.volume * 100)), "Quit"]
 		"pause":
 			var items := ["Resume",
 				"Camera speed: %d%%" % int(round(pauser.sensitivity * 100)),
@@ -91,7 +92,9 @@ func handle(pad, index: int) -> void:
 
 func _adjust(item: String, turn: int) -> void:
 	if item.begins_with("Gathering"):
-		game.prep_seconds = clampi(game.prep_seconds + turn * 60, 300, 420)
+		game.prep_seconds = _step([60, 300, 360, 420], game.prep_seconds, turn)
+	elif item.begins_with("Difficulty"):
+		game.difficulty = _step(Data.DIFFICULTY_ORDER, game.difficulty, turn)
 	elif item.begins_with("Volume"):
 		game.sfx.volume = clampf(game.sfx.volume + turn * 0.1, 0.0, 1.0)
 	elif item.begins_with("Camera"):
@@ -104,6 +107,11 @@ func _adjust(item: String, turn: int) -> void:
 		return
 	game.sfx.play("move")
 	_dirty = true
+
+
+## The next choice in a list, wrapping round so one button can reach them all.
+func _step(choices: Array, current: Variant, turn: int) -> Variant:
+	return choices[posmod(choices.find(current) + turn, choices.size())]
 
 
 func _choose(item: String) -> void:
@@ -197,7 +205,8 @@ func _menu_rows(parent: Node) -> void:
 func _build_title() -> void:
 	var column := UI.column(root, 10)
 	UI.place(column, Vector2(0.5, 0.5))
-	UI.label(column, "BUG BACKYARD", 84, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 22)
+	UI.label(column, "BOOKER'S", 64, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 22).add_theme_font_override("font", UI.TITLE_FONT)
+	UI.label(column, "BUG BASH", 120, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 30).add_theme_font_override("font", UI.TITLE_FONT)
 	UI.label(column, "Gather. Grow. Defend home together.", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 10)
 	_menu_rows(column)
 	var joined := UI.label(root, "%d of 4 players joined\nPress A on a controller, or Enter on the keyboard, to join" % game.pads.size(), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 8)
@@ -216,8 +225,9 @@ func _build_list(title: String, hint: String) -> void:
 	UI.label(column, hint, 18, UI.SOFT, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
 
-func _stat(parent: Node, title: String, value: float, color: Color) -> void:
+func _stat(parent: Node, title: String, value: float, color: Color, art: String) -> void:
 	var line := UI.row(parent, 6)
+	Icons.picture(line, Icons.icon(art), 18, color)
 	var l := UI.label(line, title, 14, UI.SOFT)
 	l.custom_minimum_size = Vector2(58, 0)
 	var b := UI.bar(line, color, 10)
@@ -239,6 +249,7 @@ func _build_select() -> void:
 
 	var grid := GridContainer.new()
 	grid.columns = 4
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 6)
 	column.add_child(grid)
@@ -274,18 +285,20 @@ func _build_select() -> void:
 		var pad = game.pads[i]
 		UI.label(inner, "P%d  %s" % [i + 1, info.name], 22, color.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER)
 		UI.label(inner, Data.ROLES[info.role].name, 15, Data.ROLES[info.role].color, HORIZONTAL_ALIGNMENT_CENTER)
-		_stat(inner, "Health", info.health, Color(0.4, 0.85, 0.4))
-		_stat(inner, "Speed", info.speed, Color(0.4, 0.75, 1.0))
-		_stat(inner, "Damage", info.damage, Color(1.0, 0.5, 0.35))
+		_stat(inner, "Health", info.health, Color(0.4, 0.85, 0.4), "stat_heart")
+		_stat(inner, "Speed", info.speed, Color(0.4, 0.75, 1.0), "stat_wing")
+		_stat(inner, "Damage", info.damage, Color(1.0, 0.5, 0.35), "stat_cap")
 		if info.help > 0.0:
-			_stat(inner, "Healing" if info.role == "healer" else "Support", info.help, Color(0.85, 0.65, 1.0))
+			_stat(inner, "Healing" if info.role == "healer" else "Support", info.help, Color(0.85, 0.65, 1.0), "nectar")
 		else:
 			UI.label(inner, " ", 14)
 		var list := [["a1", info.abilities[0]], ["a2", info.abilities[1]], ["shared", Data.SHARED[pick.shared]], ["ult", info.abilities[2]]]
 		for entry in list:
 			var ability: Dictionary = entry[1]
 			var extra := "  < %s / %s >" % ["Z" if pad.device == -1 else "LB", "C" if pad.device == -1 else "RB"] if entry[0] == "shared" else ""
-			UI.label(inner, "%s  %s%s" % [pad.label(entry[0]), ability.name, extra], 15, UI.ACCENT)
+			var heading := UI.row(inner, 6)
+			Icons.picture(heading, Icons.icon(ability.kind), 18, UI.ACCENT)
+			UI.label(heading, "%s  %s%s" % [pad.label(entry[0]), ability.name, extra], 15, UI.ACCENT)
 			var d := UI.label(inner, ability.desc, 12, UI.SOFT)
 			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			d.custom_minimum_size = Vector2(335, 0)

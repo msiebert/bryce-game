@@ -16,12 +16,12 @@ var _now := {}
 var _before := {}
 
 const BUTTONS := {
-	"confirm": [JOY_BUTTON_A], "interact": [JOY_BUTTON_A], "back": [JOY_BUTTON_B], "dodge": [JOY_BUTTON_B],
+	"confirm": [JOY_BUTTON_A], "interact": [JOY_BUTTON_A], "jump": [JOY_BUTTON_A], "back": [JOY_BUTTON_B], "dodge": [JOY_BUTTON_B],
 	"basic": [JOY_BUTTON_X], "ult": [JOY_BUTTON_Y], "a1": [JOY_BUTTON_RIGHT_SHOULDER],
 	"a2": [JOY_BUTTON_LEFT_SHOULDER], "start": [JOY_BUTTON_START],
 }
 const KEYS := {
-	"confirm": [KEY_ENTER, KEY_E], "interact": [KEY_E], "back": [KEY_BACKSPACE], "dodge": [KEY_SPACE],
+	"confirm": [KEY_ENTER, KEY_E], "interact": [KEY_E], "back": [KEY_BACKSPACE], "jump": [KEY_SPACE], "dodge": [KEY_SHIFT],
 	"basic": [KEY_J], "a1": [KEY_K], "a2": [KEY_L], "shared": [KEY_U], "ult": [KEY_I], "power": [KEY_Q],
 	"start": [KEY_ESCAPE], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN],
 	"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "prev": [KEY_Z], "next": [KEY_C],
@@ -99,7 +99,7 @@ func rumble(strength: float, seconds: float) -> void:
 
 func label(action: String) -> String:
 	if device == KEYBOARD:
-		return {"basic": "J", "a1": "K", "a2": "L", "shared": "U", "ult": "I", "dodge": "Space",
+		return {"basic": "J", "a1": "K", "a2": "L", "shared": "U", "ult": "I", "dodge": "Shift", "jump": "Space",
 			"interact": "E", "power": "Q", "confirm": "Enter", "back": "Backspace", "start": "Esc"}.get(action, action)
-	return {"basic": "X", "a1": "RB", "a2": "LB", "shared": "RT", "ult": "Y", "dodge": "B",
+	return {"basic": "X", "a1": "RB", "a2": "LB", "shared": "RT", "ult": "Y", "dodge": "B", "jump": "A",
 		"interact": "A", "power": "LT", "confirm": "A", "back": "B", "start": "Start"}.get(action, action)

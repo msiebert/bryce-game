@@ -42,6 +42,9 @@ func _run() -> void:
 	if part in ["all", "bosses"]:
 		await _bosses()
 	if part in ["all", "rules"]:
+		await _moves()
+		game.to_title()
+		await frames(2)
 		await _menus()
 		await _rules()
 	game.queue_free()
@@ -50,7 +53,123 @@ func _run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 
+## Jumping, and solid things to jump over or walk round.
+func _moves() -> void:
+	game.start_match([{"bug": "mantis", "shared": 0}, {"bug": "stag", "shared": 0}])
+	game.event_timer = 999.0
+	game.wave_timer = 999.0
+	for e in game.enemies.duplicate():
+		e.queue_free()
+	game.enemies.clear()
+	var p = game.players[0]
+	p.yaw = 0.0
+	p.position = Vector3(0, 0, 4)
+	await frames(5)
+	check(p.grounded and p.position.y < 0.05, "a bug stands on the ground")
+	game.pads[0].scripted = {"jump": true}
+	var top := 0.0
+	var air := 0
+	for i in 90:
+		await physics_frame
+		top = maxf(top, p.position.y)
+		air += 0 if p.grounded else 1
+	game.pads[0].scripted = {}
+	check(top > 2.2 and top < 3.2, "a jump rises about 2.6 (got %.2f)" % top)
+	check(air < 70 and p.grounded, "one press is one jump (in the air %d frames)" % air)
+	print("jump: height %.2f, %.2f s in the air" % [top, air / 60.0])
+
+	# In the air, attacks along the ground miss and others still hit.
+	await frames(2)
+	p.invulnerable = 0.0
+	await _tap(0, "jump")
+	await frames(12)
+	check(not p.take_damage(5.0, Vector3.ZERO, "ground", null), "jumping clears a ground attack")
+	check(p.take_damage(5.0, Vector3.ZERO, "air", null), "other attacks still hit a jumping bug")
+	await frames(60)
+
+	# Every low obstacle stops a walking bug, and every one can be jumped.
+	var things := {}
+	for cell in game.yard._low.values():
+		for thing in cell:
+			things[thing.at] = thing
+	var walked := 0
+	var stuck := 0
+	for thing in things.values():
+		p.hp = p.max_hp
+		var way: Vector2 = Vector2(0, 1).rotated(-thing.turn) if thing.half.y <= thing.half.x else Vector2(1, 0).rotated(-thing.turn)
+		var half: float = minf(thing.half.x, thing.half.y)
+		for jump in [false, true]:
+			var from: Vector2 = thing.at - way * (half + 2.2)
+			p.position = Vector3(from.x, 0, from.y)
+			p.knock = Vector3.ZERO
+			p.fall = 0.0
+			await frames(2)
+			game.pads[0].scripted_move = way
+			for i in 50:
+				game.pads[0].scripted = {"jump": true} if jump and i == 3 else {}
+				await physics_frame
+			game.pads[0].scripted_move = Vector2.ZERO
+			var past: float = (Vector2(p.position.x, p.position.z) - thing.at).dot(way)
+			if not jump and past > 0.0:
+				walked += 1
+			if jump and past < -half:
+				stuck += 1
+	print("low obstacles: ", things.size(), ", walked through: ", walked, ", could not be jumped: ", stuck)
+	check(things.size() > 50 and walked == 0, "low obstacles stop a walking bug")
+	check(stuck <= 4, "low obstacles can be jumped")
+
+	# Tall things cannot be jumped.
+	p.position = Vector3(game.yard._tall[0].at.x, 0, game.yard._tall[0].at.y + 4.5)
+	game.pads[0].scripted_move = Vector2(0, -1)
+	await frames(20)
+	await _tap(0, "jump")
+	game.pads[0].scripted_move = Vector2(0, -1)
+	await frames(60)
+	game.pads[0].scripted_move = Vector2.ZERO
+	check(p.position.z > game.yard._tall[0].at.y, "a flowerpot is too tall to jump")
+
+	# Small bugs reach a player behind a rock, and never end up inside anything.
+	var rock: Dictionary = things.values().filter(func(t: Dictionary) -> bool: return t.top > 1.0 and t.half.x < 2.0 and t.at.length() > 31.0)[0]
+	p.position = Vector3(rock.at.x, 0, rock.at.y + 5.0)
+	var bugs := []
+	for kind in ["aphid", "grub", "wasp"]:
+		bugs.append(game.spawn_enemy(kind, Vector3(rock.at.x, 0, rock.at.y - 5.0)))
+	for i in 420:
+		p.hp = p.max_hp
+		await physics_frame
+	for e in bugs:
+		check(e.position.distance_to(p.position) < 4.0, "%s gets past a rock (%.1f away)" % [e.id, e.position.distance_to(p.position)])
+		check(Vector2(e.position.x - p.position.x, e.position.z - p.position.z).length() > 0.5, e.id + " doesn't stand inside the player")
+		e.queue_free()
+	game.enemies.clear()
+
+	# A boss is solid.
+	game.start_boss()
+	game.intro_time = 0.0
+	game.boss.attack_timer = 999.0
+	game.boss.swipe_timer = 999.0
+	game.boss.root_time = 999.0
+	p.position = game.boss.position + Vector3(0, 0, 8)
+	game.pads[0].scripted_move = Vector2(0, -1)
+	await frames(120)
+	game.pads[0].scripted_move = Vector2.ZERO
+	check(Vector2(p.position.x - game.boss.position.x, p.position.z - game.boss.position.z).length() > game.boss.body_radius(), "a boss can't be walked through")
+
+
 func _menus() -> void:
+	# Title settings: a 1 minute match and three difficulties.
+	game.menus.cursor = 2
+	await _tap(0, "right")
+	await _tap(0, "right")
+	check(game.prep_seconds == 60, "gathering time can be 1 minute (got %d)" % game.prep_seconds)
+	await _tap(0, "left")
+	await _tap(0, "left")
+	game.menus.cursor = 3
+	await _tap(0, "right")
+	check(game.difficulty == "hard", "difficulty can be changed")
+	await _tap(0, "left")
+	game.menus.cursor = 0
+
 	# Menus by controller: title -> select -> everyone ready -> match.
 	await _tap(0, "confirm")
 	check(game.state == "select", "Play opens character select")
@@ -70,9 +189,79 @@ func _bugs() -> void:
 	for id in Data.BUG_ORDER:
 		for shared in (3 if id == "mantis" else 1):
 			await _try_bug(id, shared)
+	await _ult_on_dying_enemy()
+
+
+## The target dying partway through an ultimate must not leave the bug stuck.
+func _ult_on_dying_enemy() -> void:
+	game.start_match([{"bug": "mantis", "shared": 0}])
+	var p = game.players[0]
+	for e in game.enemies.duplicate():
+		e.queue_free()
+	game.enemies.clear()
+	p.position = Vector3(0, 0, 4)
+	var enemy = game.spawn_enemy("aphid", Vector3(0, 0, 1.5))
+	await frames(2)
+	p.ult_charge = 0.5
+	check(not p.try_ability(3), "the ultimate needs a full bar")
+	p.score.damage += 5000.0
+	await frames(2)
+	check(p.ult_charge > 0.5, "dealing damage charges the ultimate")
+	p.ult_charge = 1.0
+	check(p.try_ability(3), "mantis can use Thousand Cuts on an aphid")
+	await frames(120)
+	check(not is_instance_valid(enemy), "the aphid dies during Thousand Cuts")
+	check(p.flurry == 0, "Thousand Cuts ends when its target dies (left: %d)" % p.flurry)
+	check(p.try_ability(0), "abilities work again after Thousand Cuts")
 
 
 func _bosses() -> void:
+	# The web holds each boss in place.
+	for boss_id in Data.BOSS_ORDER:
+		game.start_match([{"bug": "spider", "shared": 0}])
+		game.boss_id = boss_id
+		game.start_boss()
+		game.intro_time = 0.0
+		var spider = game.players[0]
+		spider.position = game.boss.position + Vector3(0, 0, 12)
+		await frames(2)
+		spider.ult_charge = 1.0
+		check(spider.try_ability(3), "spider can use Web Trap on " + boss_id)
+		await frames(30)
+		var held: Vector3 = game.boss.position
+		game.boss.attack_count = 1 if boss_id in ["dog", "mower"] else 2
+		game.boss.attack_timer = 0.1
+		spider.position += Vector3(10, 0, 0)
+		for step in 240:
+			spider.hp = spider.max_hp
+			await physics_frame
+		check(game.boss.position.distance_to(held) < 0.5, "Web Trap holds " + boss_id)
+
+	# Each difficulty is tougher than the one before.
+	var easier := [0.0, 0.0]
+	for mode in Data.DIFFICULTY_ORDER:
+		game.difficulty = mode
+		game.start_match([{"bug": "mantis", "shared": 0}])
+		game.boss_id = "winter"
+		game.start_boss()
+		print(mode, ": health ", game.boss.max_hp, ", hit ", game.boss.power)
+		check(game.boss.max_hp > easier[0] and game.boss.power > easier[1], mode + " is harder than the one below")
+		easier = [game.boss.max_hp, game.boss.power]
+	game.difficulty = "medium"
+
+	# More players means a tougher, harder hitting, busier boss.
+	var last := [0.0, 0.0, 2.0]
+	for count in [1, 2, 3, 4]:
+		var picks_n := []
+		for i in count:
+			picks_n.append({"bug": "mantis", "shared": 0})
+		game.start_match(picks_n)
+		game.boss_id = "winter"  # compare the same boss each time
+		game.start_boss()
+		var b = game.boss
+		print(count, " players: health ", b.max_hp, ", hit ", b.power, ", wait x", b.haste)
+		check(b.max_hp > last[0] and b.power > last[1] and b.haste < last[2], "the boss is harder with %d players" % count)
+		last = [b.max_hp, b.power, b.haste]
 	# Every boss gets through its attacks and can be beaten.
 	for boss_id in Data.BOSS_ORDER:
 		var picks := []
@@ -95,6 +284,23 @@ func _bosses() -> void:
 		await frames(300)
 		check(game.state == "results" and game.won, boss_id + " can be beaten")
 		check(game.results.size() == 4, boss_id + " shows four scores")
+
+		# A front liner that just stands and attacks must not survive.
+		game.start_match([{"bug": "mantis", "shared": 0}])
+		game.boss_id = boss_id
+		game.start_boss()
+		var p = game.players[0]
+		var spent := 0
+		for step in 2400:
+			if p.score.downs > 0:
+				break
+			p.position = game.boss.position + Vector3(0, 0, game.boss.radius + 1.0)
+			if step % 30 == 0:
+				p._basic()
+			spent = step
+			await physics_frame
+		print(boss_id, ": standing still, a Mantis lasts ", spent / 60.0, " s")
+		check(p.score.downs > 0, boss_id + " downs a Mantis that stands and trades")
 
 
 func _rules() -> void:
@@ -171,10 +377,10 @@ func _rules() -> void:
 	game.pads[0].scripted_move = Vector2(0, -1)
 	await frames(150)
 	game.pads[0].scripted_move = Vector2.ZERO
-	for action in ["basic", "dodge", "a1", "a2", "shared", "ult"]:
+	for action in ["basic", "jump", "dodge", "a1", "a2", "shared", "ult"]:
 		await _tap(0, action)
 		await frames(40)
-	check(game.tutorial_step[0].step == 7, "tutorial lessons all complete (got %d)" % game.tutorial_step[0].step)
+	check(game.tutorial_step[0].step == 8, "tutorial lessons all complete (got %d)" % game.tutorial_step[0].step)
 
 	# Three players get three views.
 	game.start_match([two[0], two[1], two[0]])
@@ -201,6 +407,7 @@ func _try_bug(id: String, shared: int) -> void:
 		p.position = Vector3(0, 0, 4)
 		friend.position = Vector3(2.5, 0, 2)
 		p.cooldowns = [0.0, 0.0, 0.0, 0.0]
+		p.ult_charge = 1.0
 		p.hp = p.max_hp * 0.4
 		friend.hp = friend.max_hp * 0.4
 		var enemy = game.spawn_enemy("grub", Vector3(0, 0, 1.5))
@@ -210,7 +417,7 @@ func _try_bug(id: String, shared: int) -> void:
 		var ability: String = p.ability_list[slot].name
 		check(p.try_ability(slot), "%s can use %s" % [id, ability])
 		await frames(100)
-		check(p.cooldowns[slot] > 0.0, "%s: %s goes on cooldown" % [id, ability])
+		check(p.cooldowns[slot] > 0.0 if slot < 3 else p.ult_charge < 1.0, "%s: %s is used up" % [id, ability])
 		await frames(320 if slot == 3 else 60)
 	p.combos_known = 2
 	p.cooldowns = [0.0, 0.0, 0.0, 0.0]

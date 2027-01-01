@@ -1,197 +1,293 @@
 extends RefCounted
-## Every character is built from code. Models face -Z and stand on y = 0.
-## Moving parts are listed in metadata: "legs", "wings", "arms".
+## Every character is sculpted in code. Models face -Z and stand on y = 0.
+## Moving parts are listed in metadata, and motion.gd animates them:
+## "legs", "wings", "arms", "heads", "tails", and a few extras for bosses.
 
 const S = preload("res://scripts/shapes.gd")
+const Sculpt = preload("res://scripts/sculpt.gd")
 
-const BLACK := Color(0.08, 0.07, 0.09)
-const WHITE := Color(0.97, 0.97, 0.95)
-const WING := Color(0.85, 0.93, 1.0, 0.55)
+const BLACK := Color(0.07, 0.06, 0.08)
+const WHITE := Color(0.95, 0.94, 0.9)
+const NONE := Color(0, 0, 0, 0)
+const WING := Color(0.8, 0.9, 1.0, 0.4)
+
+
+## Builds every shape once up front, so nothing hitches mid-match.
+static func warm_up(data) -> void:
+	for id in data.BUG_ORDER:
+		bug(id).free()
+	for id in data.MINIONS:
+		minion(id, data.MINIONS[id].color, data.MINIONS[id].size).free()
+	for id in data.BOSS_ORDER:
+		boss(id).free()
 
 
 static func _root() -> Node3D:
 	var root := Node3D.new()
-	root.set_meta("legs", [])
-	root.set_meta("wings", [])
-	root.set_meta("arms", [])
+	for part in ["legs", "wings", "arms", "heads", "tails"]:
+		root.set_meta(part, [])
 	return root
 
 
-static func _eyes(parent: Node3D, pos: Vector3, spread: float, size: float, iris := BLACK) -> void:
+static func _joint(root: Node3D, parent: Node3D, kind: String, pos: Vector3) -> Node3D:
+	var node := S.pivot(parent, pos)
+	root.get_meta(kind).append(node)
+	return node
+
+
+## Glossy insect eyes with a small dark glint of a pupil.
+static func _eyes(parent: Node3D, pos: Vector3, spread: float, size: Vector3, color: Color, pupil := BLACK) -> void:
 	for side in [-1.0, 1.0]:
-		var at := pos + Vector3(side * spread, 0, 0)
-		S.ball(parent, Vector3.ONE * size, WHITE, at)
-		S.ball(parent, Vector3.ONE * size * 0.55, iris, at + Vector3(side * size * 0.06, 0, -size * 0.36))
-		S.ball(parent, Vector3.ONE * size * 0.18, WHITE, at + Vector3(size * 0.08, size * 0.12, -size * 0.58), 0.6)
+		var eye := S.dress(S.ball(parent, size, color, pos + Vector3(side * spread, 0, 0)), "eye")
+		eye.rotation = Vector3(0, side * -0.35, side * -0.25)
+		S.dress(S.ball(parent, size * 0.34, pupil, pos + Vector3(side * (spread + size.x * 0.12), size.y * 0.04, -size.z * 0.4)), "eye")
 
 
-static func _antennae(parent: Node3D, base: Vector3, color: Color, length := 0.6) -> void:
+static func _feelers(m, base: Vector3, color: Color, length: float, thick := 0.022) -> void:
 	for side in [-1.0, 1.0]:
-		var a := base + Vector3(side * 0.15, 0, 0)
-		var b := a + Vector3(side * 0.25, length * 0.75, -length * 0.5)
-		S.rod(parent, a, b, 0.035, color)
-		S.ball(parent, Vector3.ONE * 0.13, color, b)
+		var at := base + Vector3(side * 0.09, 0, 0)
+		m.tube([at, at + Vector3(side * 0.12, 0.45, -0.18) * length, at + Vector3(side * 0.35, 0.62, -0.62) * length, at + Vector3(side * 0.5, 0.5, -1.0) * length], thick, thick * 0.35, color, 6)
 
 
-static func _legs(root: Node3D, count: int, y: float, spread: float, length: float, color: Color, thick := 0.08) -> void:
+## Jointed insect legs: thigh, knee, spiny shin and foot.
+static func _legs(root: Node3D, parent: Node3D, key: String, count: int, y: float, spread: float, length: float, color: Color, thick := 0.08, lift := 0.28) -> void:
 	var per_side := count / 2
 	for side in [-1.0, 1.0]:
 		for i in per_side:
-			var z := lerpf(-length, length, float(i) / maxf(1.0, per_side - 1))
-			var leg := S.pivot(root, Vector3(side * spread * 0.55, y, z * 0.75))
-			var knee := Vector3(side * spread * 0.55, 0.22, z * 0.25)
-			# Hip joint, so legs never float beside a narrow body.
-			S.rod(root, Vector3(0, y, z * 0.5), leg.position, thick, color)
-			S.rod(leg, Vector3.ZERO, knee, thick, color)
-			S.rod(leg, knee, Vector3(side * spread * 0.85, -y + 0.04, z * 0.45), thick * 0.8, color)
-			root.get_meta("legs").append(leg)
+			var t := float(i) / maxf(1.0, per_side - 1)
+			var z := lerpf(-length, length, t)
+			var leg := _joint(root, parent, "legs", Vector3(side * spread * 0.3, y, z * 0.45))
+			Sculpt.part(leg, "%s_leg_%d_%d" % [key, side, i], "chitin", Vector3.ZERO, func(m) -> void:
+				var knee := Vector3(side * spread * 0.5, lift, z * 0.4)
+				var ankle := Vector3(side * spread * 0.98, 0.09 - y, z * 0.75)
+				var toe := ankle + Vector3(side * 0.13, -0.06, signf(z + 0.001) * 0.07)
+				m.body([Vector3(-side * spread * 0.2, -0.03, -z * 0.1), knee * 0.5 + Vector3(0, 0.05, 0), knee],
+						[Vector2(thick, thick) * 0.9, Vector2(thick, thick) * 1.15, Vector2(thick, thick) * 0.65], color, NONE, 0, 9, Vector3.BACK, 3)
+				m.body([knee, knee.lerp(ankle, 0.45) + Vector3(side * 0.05, 0.04, 0), ankle, toe],
+						[Vector2(thick, thick) * 0.72, Vector2(thick, thick) * 0.55, Vector2(thick, thick) * 0.36, Vector2(thick, thick) * 0.14], color.lightened(0.07), NONE, 0, 8, Vector3.BACK, 3)
+				for k in 4:
+					var at := knee.lerp(ankle, 0.3 + k * 0.17) + Vector3(side * 0.03, 0.02, 0)
+					m.tube([at, at + Vector3(side * 0.9, -0.5, 0.3 * signf(z + 0.001)) * thick], thick * 0.14, 0.001, color, 4))
 
 
-static func _wing(root: Node3D, base: Vector3, size: Vector3, side: float, color: Color) -> void:
-	var joint := S.pivot(root, base + Vector3(side * 0.1, 0, 0))
-	joint.set_meta("side", side)
-	S.ball(joint, size, color, Vector3(side * size.x * 0.5, 0, size.z * 0.15))
-	root.get_meta("wings").append(joint)
+## A clear, veined wing on its own hinge.
+static func _wing(root: Node3D, parent: Node3D, key: String, base: Vector3, length: float, width: float, side: float, sweep: float, color := WING, vein := Color(0.25, 0.2, 0.18), slow := false) -> Node3D:
+	var hinge := _joint(root, parent, "wings", base + Vector3(side * 0.08, 0, 0))
+	hinge.set_meta("side", side)
+	hinge.set_meta("slow", slow)
+	var out := Vector3(side * cos(sweep), 0, sin(sweep))
+	var frame := Transform3D(Basis(out.cross(Vector3.UP), out, Vector3.UP), Vector3.ZERO)
+	Sculpt.part(hinge, "%s_wing_%d" % [key, side], "petal" if color.a >= 1.0 else "", Vector3.ZERO, func(m) -> void:
+		m.blade(frame, length, width, 0.12, 0.64, 0.03, Color.WHITE, Color.WHITE, 9), color).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if color.a < 0.9 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	Sculpt.part(hinge, "%s_vein_%d" % [key, side], "chitin", Vector3.ZERO, func(m) -> void:
+		for k in 4:
+			var reach: float = [0.97, 0.9, 0.82, 0.62][k]
+			var x: float = [-0.36, -0.14, 0.12, 0.34][k] * width
+			m.tube([frame * Vector3(x * 0.2, 0, 0.012), frame * Vector3(x, length * reach * 0.55, 0.05 * length), frame * Vector3(x * 0.55, length * reach, 0.1 * length)], 0.014, 0.004, vein, 4))
+	return hinge
+
+
+## Two hard wing covers meeting in a seam down the back.
+static func _covers(m, center: Vector3, size: Vector3, color: Color, paint := Callable()) -> void:
+	m.egg(center - Vector3(0, size.y * 0.1, 0), size * Vector3(0.93, 0.85, 0.99), color.darkened(0.65))
+	m.paint = paint
+	for side in [-1.0, 1.0]:
+		m.egg(center + Vector3(side * size.x * 0.13, 0, 0), size * Vector3(0.74, 1.0, 1.0), color, NONE, 0, size.y * 0.06, 0.12, 24 if not paint.is_valid() else 56, 2 if not paint.is_valid() else 5)
+	m.paint = Callable()
 
 
 static func bug(id: String) -> Node3D:
 	var root := _root()
 	match id:
-		"rhino":
-			var shell := Color(0.38, 0.22, 0.14)
-			S.ball(root, Vector3(1.5, 1.15, 1.75), shell, Vector3(0, 0.85, 0.3))
-			S.box(root, Vector3(0.05, 0.05, 1.4), BLACK, Vector3(0, 1.43, 0.35))
-			S.ball(root, Vector3(1.15, 0.85, 0.8), shell.darkened(0.15), Vector3(0, 0.8, -0.55))
-			S.ball(root, Vector3(0.75, 0.6, 0.6), shell.darkened(0.35), Vector3(0, 0.75, -1.0))
-			S.rod(root, Vector3(0, 0.85, -1.2), Vector3(0, 1.35, -1.75), 0.19, Color(0.9, 0.82, 0.62), 0.1)
-			S.rod(root, Vector3(0, 1.35, -1.75), Vector3(0, 1.95, -1.65), 0.1, Color(0.9, 0.82, 0.62), 0.02)
-			S.rod(root, Vector3(0, 1.15, -0.65), Vector3(0, 1.6, -0.9), 0.11, Color(0.9, 0.82, 0.62), 0.02)
-			_eyes(root, Vector3(0, 0.92, -1.22), 0.27, 0.22)
-			_legs(root, 6, 0.55, 0.9, 0.9, BLACK, 0.11)
-		"goliath":
-			var body := Color(0.2, 0.24, 0.5)
-			S.ball(root, Vector3(1.65, 1.15, 1.7), body, Vector3(0, 0.88, 0.3))
-			for x in [-0.42, -0.14, 0.14, 0.42]:
-				S.ball(root, Vector3(0.1, 0.09, 1.3), WHITE, Vector3(x, 1.43 - absf(x) * 0.22, 0.28))
-			S.ball(root, Vector3(1.3, 0.95, 0.75), WHITE, Vector3(0, 0.9, -0.55))
-			for x in [-0.28, 0.0, 0.28]:
-				S.ball(root, Vector3(0.13, 0.12, 0.7), BLACK, Vector3(x, 1.34 - absf(x) * 0.2, -0.55))
-			S.ball(root, Vector3(0.7, 0.6, 0.55), body.darkened(0.3), Vector3(0, 0.75, -1.05))
-			for side in [-1.0, 1.0]:
-				S.rod(root, Vector3(side * 0.18, 0.75, -1.25), Vector3(side * 0.32, 0.95, -1.55), 0.09, WHITE, 0.04)
-			_eyes(root, Vector3(0, 0.9, -1.28), 0.24, 0.22)
-			_legs(root, 6, 0.55, 1.0, 0.9, BLACK, 0.12)
-		"rolypoly":
-			var plate := Color(0.47, 0.52, 0.62)
-			var curve := [0.75, 0.98, 1.1, 1.1, 0.98, 0.75]
-			for i in curve.size():
-				var h: float = curve[i]
-				S.ball(root, Vector3(h * 1.4, h, 0.52), plate.lightened(0.08 * (i % 2)), Vector3(0, 0.35 + h * 0.4, -0.75 + i * 0.32))
-			S.ball(root, Vector3(0.72, 0.58, 0.5), plate.darkened(0.2), Vector3(0, 0.6, -1.08))
-			_eyes(root, Vector3(0, 0.76, -1.26), 0.2, 0.24)
-			_antennae(root, Vector3(0, 0.85, -1.15), plate.darkened(0.35), 0.5)
-			_legs(root, 10, 0.32, 0.75, 0.9, plate.darkened(0.4), 0.06)
-		"stag":
-			var body := Color(0.42, 0.1, 0.12)
-			S.ball(root, Vector3(1.1, 0.8, 1.45), body, Vector3(0, 0.75, 0.35))
-			S.box(root, Vector3(0.04, 0.04, 1.1), BLACK, Vector3(0, 1.14, 0.4))
-			S.ball(root, Vector3(0.9, 0.65, 0.6), body.darkened(0.2), Vector3(0, 0.75, -0.5))
-			S.ball(root, Vector3(0.75, 0.52, 0.55), BLACK.lightened(0.1), Vector3(0, 0.75, -0.92))
-			for side in [-1.0, 1.0]:
-				var jaw := S.pivot(root, Vector3(side * 0.22, 0.75, -1.1))
-				var tan := Color(0.75, 0.32, 0.15)
-				S.rod(jaw, Vector3.ZERO, Vector3(side * 0.38, 0.1, -0.5), 0.11, tan, 0.08)
-				S.rod(jaw, Vector3(side * 0.38, 0.1, -0.5), Vector3(side * 0.05, 0.15, -0.95), 0.08, tan, 0.02)
-				S.rod(jaw, Vector3(side * 0.3, 0.1, -0.52), Vector3(0, 0.1, -0.6), 0.05, tan, 0.01)
-				root.get_meta("arms").append(jaw)
-			_eyes(root, Vector3(0, 0.95, -1.08), 0.25, 0.22)
-			_legs(root, 6, 0.5, 0.85, 0.8, BLACK, 0.09)
 		"mantis":
-			var green := Color(0.36, 0.78, 0.25)
-			S.ball(root, Vector3(0.6, 0.48, 1.35), green, Vector3(0, 0.75, 0.55))
-			S.ball(root, Vector3(0.35, 0.08, 1.1), green.lightened(0.25), Vector3(0, 0.98, 0.65))
-			S.rod(root, Vector3(0, 0.75, -0.05), Vector3(0, 1.55, -0.4), 0.18, green.darkened(0.08), 0.14)
-			var head := S.pivot(root, Vector3(0, 1.72, -0.48))
-			S.ball(head, Vector3(0.62, 0.38, 0.38), green, Vector3.ZERO)
-			S.ball(head, Vector3(0.22, 0.2, 0.25), green.darkened(0.2), Vector3(0, -0.18, -0.1))
-			_eyes(head, Vector3(0, 0.06, -0.1), 0.27, 0.25, Color(0.5, 0.1, 0.1))
-			_antennae(head, Vector3(0, 0.18, 0), green.darkened(0.3), 0.65)
-			for side in [-1.0, 1.0]:
-				var arm := S.pivot(root, Vector3(side * 0.22, 1.35, -0.32))
-				var elbow := Vector3(side * 0.28, -0.3, -0.38)
-				S.rod(arm, Vector3.ZERO, elbow, 0.09, green)
-				var wrist := elbow + Vector3(0, 0.55, -0.22)
-				S.rod(arm, elbow, wrist, 0.1, green.lightened(0.1), 0.07)
-				S.rod(arm, wrist, wrist + Vector3(-side * 0.06, -0.48, -0.36), 0.075, Color(0.9, 0.95, 0.7), 0.01)
-				root.get_meta("arms").append(arm)
-			_legs(root, 4, 0.65, 0.75, 0.7, green.darkened(0.2), 0.06)
-		"hornet":
-			var gold := Color(1.0, 0.68, 0.08)
-			S.ball(root, Vector3(0.7, 0.65, 0.7), Color(0.35, 0.16, 0.08), Vector3(0, 1.15, -0.15))
-			var widths := [0.6, 0.78, 0.72, 0.5]
-			for i in widths.size():
-				var w: float = widths[i]
-				S.ball(root, Vector3(w, w * 0.92, 0.36), gold if i % 2 == 0 else BLACK, Vector3(0, 1.02 - i * 0.04, 0.35 + i * 0.25))
-			S.rod(root, Vector3(0, 0.88, 1.15), Vector3(0, 0.75, 1.6), 0.12, BLACK, 0.01)
-			S.ball(root, Vector3(0.6, 0.55, 0.45), gold, Vector3(0, 1.2, -0.62))
-			_eyes(root, Vector3(0, 1.27, -0.82), 0.18, 0.24, Color(0.4, 0.05, 0.05))
-			for side in [-1.0, 1.0]:
-				S.rod(root, Vector3(side * 0.1, 1.45, -0.65), Vector3(side * 0.45, 1.62, -1.05), 0.03, BLACK)
-				S.rod(root, Vector3(side * 0.12, 1.04, -0.82), Vector3(side * 0.04, 0.9, -0.98), 0.06, BLACK, 0.01)
-				_wing(root, Vector3(0, 1.48, 0.0), Vector3(1.15, 0.04, 0.5), side, WING)
-			_legs(root, 6, 0.72, 0.65, 0.5, BLACK, 0.055)
-		"ladybug":
-			var red := Color(0.92, 0.12, 0.1)
-			S.ball(root, Vector3(1.4, 1.05, 1.45), red, Vector3(0, 0.75, 0.2))
-			S.box(root, Vector3(0.05, 0.06, 1.15), BLACK, Vector3(0, 1.27, 0.22))
-			for spot in [Vector3(0.4, 1.17, -0.1), Vector3(0.44, 1.12, 0.52), Vector3(0.18, 1.2, 0.75), Vector3(0.62, 0.95, 0.2)]:
+			Sculpt.mantis(root)
+		"rhino":
+			var shell := Color(0.36, 0.19, 0.11)
+			var horn := Color(0.16, 0.09, 0.07)
+			var tail := _joint(root, root, "tails", Vector3(0, 0.85, -0.2))
+			Sculpt.part(tail, "rhino_back", "chitin", Vector3.ZERO, func(m) -> void:
+				_covers(m, Vector3(0, 0.02, 0.55), Vector3(1.5, 1.15, 1.85), shell))
+			Sculpt.part(root, "rhino_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.84, -0.5), Vector3(1.28, 1.0, 1.0), shell.darkened(0.2))
+				m.tube([Vector3(0, 1.2, -0.55), Vector3(0, 1.55, -0.75), Vector3(0, 1.72, -1.05)], 0.13, 0.02, horn, 10)
+				m.fuzz(Vector3(0, 0.62, -0.45), Vector3(1.2, 0.7, 1.0), Color(0.62, 0.38, 0.18), 70, 0.14))
+			var head := _joint(root, root, "heads", Vector3(0, 0.76, -0.95))
+			Sculpt.part(head, "rhino_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.1), Vector3(0.68, 0.52, 0.66), shell.darkened(0.4))
+				m.body([Vector3(0, 0.08, -0.25), Vector3(0, 0.28, -0.62), Vector3(0, 0.72, -0.9), Vector3(0, 1.16, -0.82)],
+						[Vector2(0.16, 0.17), Vector2(0.12, 0.13), Vector2(0.085, 0.095), Vector2(0.05, 0.05)], horn, NONE, 0, 12, Vector3.UP)
 				for side in [-1.0, 1.0]:
-					S.ball(root, Vector3(0.27, 0.13, 0.27), BLACK, Vector3(spot.x * side, spot.y, spot.z))
-			S.ball(root, Vector3(0.82, 0.66, 0.6), BLACK, Vector3(0, 0.7, -0.6))
+					m.tube([Vector3(0, 1.1, -0.84), Vector3(side * 0.14, 1.26, -0.8), Vector3(side * 0.27, 1.3, -0.7)], 0.055, 0.008, horn, 8)
+					m.tube([Vector3(side * 0.26, -0.02, -0.32), Vector3(side * 0.44, 0.06, -0.5), Vector3(side * 0.56, 0.02, -0.58)], 0.028, 0.05, shell, 7))
+			_eyes(head, Vector3(0, 0.06, -0.24), 0.28, Vector3(0.17, 0.18, 0.19), Color(0.12, 0.08, 0.06), Color(0.75, 0.6, 0.4))
+			_legs(root, root, "rhino", 6, 0.62, 1.0, 0.95, Color(0.17, 0.1, 0.08), 0.12)
+		"goliath":
+			var indigo := Color(0.16, 0.17, 0.38)
+			var tail := _joint(root, root, "tails", Vector3(0, 0.85, -0.2))
+			Sculpt.part(tail, "goliath_back", "chitin", Vector3.ZERO, func(m) -> void:
+				_covers(m, Vector3(0, 0.02, 0.55), Vector3(1.68, 1.15, 1.85), indigo, func(at: Vector3, tint: Color) -> Color:
+					# Ragged white bands that follow the shell.
+					var band := absf(fmod(absf(at.x) * 3.1 + sin(at.z * 7.0) * 0.12 + 0.25, 1.0) - 0.5)
+					return WHITE if band < 0.13 and at.y > 0.05 and at.z < 1.25 else tint))
+			Sculpt.part(root, "goliath_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return BLACK if absf(fmod(absf(at.x) * 3.4 + 0.5, 1.0) - 0.5) < 0.2 and at.y > 0.8 else tint
+				m.egg(Vector3(0, 0.88, -0.5), Vector3(1.36, 1.02, 1.0), WHITE, indigo, 0, 0.0, 0.0, 48, 4))
+			var head := _joint(root, root, "heads", Vector3(0, 0.76, -0.98))
+			Sculpt.part(head, "goliath_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.1), Vector3(0.66, 0.5, 0.7), WHITE.darkened(0.1), BLACK)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.1, 0.04, -0.34), Vector3(side * 0.2, 0.16, -0.58), Vector3(side * 0.34, 0.26, -0.68)], 0.09, 0.02, BLACK.lightened(0.1), 9)
+					m.tube([Vector3(side * 0.26, -0.04, -0.3), Vector3(side * 0.45, 0.02, -0.48), Vector3(side * 0.56, 0.0, -0.54)], 0.025, 0.05, BLACK, 7))
+			_eyes(head, Vector3(0, 0.05, -0.22), 0.28, Vector3(0.17, 0.18, 0.19), Color(0.1, 0.07, 0.08), Color(0.7, 0.65, 0.75))
+			_legs(root, root, "goliath", 6, 0.62, 1.08, 0.95, Color(0.1, 0.1, 0.16), 0.125)
+		"rolypoly":
+			var plate := Color(0.42, 0.46, 0.54)
+			Sculpt.part(root, "roly_front", "chitin", Vector3.ZERO, func(m) -> void:
+				for i in 4:
+					var h: float = [0.84, 1.0, 1.1, 1.14][i]
+					_plate(m, Vector3(0, 0.12, -0.72 + i * 0.27), h, plate.lightened(0.05 * (i % 2))))
+			var tail := _joint(root, root, "tails", Vector3(0, 0.4, 0.3))
+			Sculpt.part(tail, "roly_back", "chitin", Vector3.ZERO, func(m) -> void:
+				for i in 4:
+					var h: float = [1.1, 1.0, 0.82, 0.55][i]
+					_plate(m, Vector3(0, -0.28, 0.08 + i * 0.25), h, plate.lightened(0.05 * (i % 2)))
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.12, -0.12, 0.95), Vector3(side * 0.2, -0.16, 1.12)], 0.06, 0.02, plate.darkened(0.3)))
+			var head := _joint(root, root, "heads", Vector3(0, 0.55, -0.86))
+			Sculpt.part(head, "roly_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.08), Vector3(0.74, 0.56, 0.5), plate.darkened(0.25))
+				for side in [-1.0, 1.0]:
+					# Elbowed antennae, as real woodlice have.
+					m.tube([Vector3(side * 0.2, 0.08, -0.25), Vector3(side * 0.42, 0.24, -0.5), Vector3(side * 0.5, 0.2, -0.78), Vector3(side * 0.44, 0.06, -0.98)], 0.045, 0.012, plate.darkened(0.45), 7))
+			_eyes(head, Vector3(0, 0.1, -0.22), 0.25, Vector3(0.16, 0.16, 0.15), Color(0.09, 0.08, 0.1), Color(0.6, 0.65, 0.75))
+			_legs(root, root, "roly", 10, 0.3, 0.72, 0.85, plate.darkened(0.4), 0.055, 0.1)
+		"stag":
+			var maroon := Color(0.36, 0.08, 0.08)
+			var tail := _joint(root, root, "tails", Vector3(0, 0.75, -0.15))
+			Sculpt.part(tail, "stag_back", "chitin", Vector3.ZERO, func(m) -> void:
+				_covers(m, Vector3(0, 0, 0.52), Vector3(1.1, 0.8, 1.6), maroon))
+			Sculpt.part(root, "stag_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.76, -0.45), Vector3(1.04, 0.7, 0.72), maroon.darkened(0.3)))
+			var head := _joint(root, root, "heads", Vector3(0, 0.76, -0.78))
+			Sculpt.part(head, "stag_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.rock(Vector3(0.94, 0.5, 0.56), Color(0.15, 0.07, 0.07), _dice(4), 0.08, Vector3(0, 0, -0.12))
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.4, 0.05, -0.2), Vector3(side * 0.68, 0.2, -0.36), Vector3(side * 0.84, 0.14, -0.62)], 0.028, 0.05, BLACK, 7))
+			_eyes(head, Vector3(0, 0.1, -0.2), 0.42, Vector3(0.15, 0.17, 0.18), Color(0.1, 0.06, 0.05), Color(0.8, 0.5, 0.3))
+			root.set_meta("jaws", true)
 			for side in [-1.0, 1.0]:
-				S.ball(root, Vector3(0.24, 0.18, 0.1), WHITE, Vector3(side * 0.27, 0.9, -0.82))
-			_eyes(root, Vector3(0, 0.77, -0.9), 0.17, 0.24)
-			_antennae(root, Vector3(0, 0.98, -0.65), BLACK, 0.5)
-			_legs(root, 6, 0.38, 0.75, 0.6, BLACK, 0.07)
+				var jaw := _joint(root, head, "arms", Vector3(side * 0.22, -0.02, -0.34))
+				Sculpt.part(jaw, "stag_jaw_%d" % side, "chitin", Vector3.ZERO, func(m) -> void:
+					var tan := Color(0.55, 0.19, 0.08)
+					m.body([Vector3(0, 0, 0.06), Vector3(side * 0.28, 0.06, -0.26), Vector3(side * 0.42, 0.12, -0.66), Vector3(side * 0.26, 0.16, -1.02), Vector3(side * 0.04, 0.17, -1.16)],
+							[Vector2(0.12, 0.11), Vector2(0.1, 0.1), Vector2(0.085, 0.08), Vector2(0.055, 0.05), Vector2(0.01, 0.01)], tan, NONE, 0, 12)
+					m.tube([Vector3(side * 0.38, 0.1, -0.52), Vector3(side * 0.18, 0.1, -0.62), Vector3(side * 0.08, 0.1, -0.66)], 0.065, 0.008, tan, 8)
+					m.tube([Vector3(side * 0.36, 0.15, -0.86), Vector3(side * 0.22, 0.15, -0.88)], 0.045, 0.006, tan, 7))
+			_legs(root, root, "stag", 6, 0.55, 0.95, 0.85, Color(0.12, 0.06, 0.06), 0.09)
+		"hornet":
+			_stinger(root, root, "hornet", Color(0.95, 0.58, 0.06), 1.0)
+		"ladybug":
+			var red := Color(0.82, 0.07, 0.05)
+			var tail := _joint(root, root, "tails", Vector3(0, 0.62, -0.25))
+			Sculpt.part(tail, "lady_back", "chitin", Vector3.ZERO, func(m) -> void:
+				var spots := [Vector2(0.4, 0.1), Vector2(0.52, 0.55), Vector2(0.22, 0.82), Vector2(0.0, -0.08), Vector2(0.3, 0.45)]
+				_covers(m, Vector3(0, 0.14, 0.45), Vector3(1.42, 1.1, 1.5), red, func(at: Vector3, tint: Color) -> Color:
+					for spot in spots:
+						if Vector2(absf(at.x), at.z).distance_to(spot) < 0.14 and at.y > 0.1:
+							return BLACK
+					return tint))
+			Sculpt.part(root, "lady_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return WHITE if absf(at.x) > 0.27 and at.y > 0.72 and at.z < -0.55 else tint
+				m.egg(Vector3(0, 0.7, -0.52), Vector3(0.98, 0.72, 0.6), BLACK, NONE, 0, 0.0, 0.0, 44, 4))
+			var head := _joint(root, root, "heads", Vector3(0, 0.66, -0.78))
+			Sculpt.part(head, "lady_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.05), Vector3(0.56, 0.46, 0.42), BLACK.lightened(0.05))
+				_feelers(m, Vector3(0, 0.14, -0.15), BLACK, 0.5, 0.028))
+			_eyes(head, Vector3(0, 0.06, -0.16), 0.2, Vector3(0.16, 0.18, 0.15), Color(0.85, 0.86, 0.8))
+			_legs(root, root, "lady", 6, 0.42, 0.85, 0.7, BLACK, 0.07, 0.16)
 		"honeybee":
-			var honey := Color(1.0, 0.8, 0.15)
-			S.ball(root, Vector3(0.9, 0.85, 0.75), honey.darkened(0.25), Vector3(0, 1.05, -0.1))
-			var widths := [0.82, 0.96, 0.86, 0.55]
-			for i in widths.size():
-				var w: float = widths[i]
-				S.ball(root, Vector3(w, w * 0.92, 0.36), honey if i % 2 == 0 else BLACK, Vector3(0, 0.98, 0.35 + i * 0.22))
-			S.rod(root, Vector3(0, 0.95, 1.05), Vector3(0, 0.9, 1.3), 0.06, BLACK, 0.01)
-			S.ball(root, Vector3(0.72, 0.65, 0.55), honey, Vector3(0, 1.1, -0.6))
-			_eyes(root, Vector3(0, 1.18, -0.85), 0.2, 0.27)
-			_antennae(root, Vector3(0, 1.38, -0.65), BLACK, 0.45)
+			var honey := Color(0.93, 0.62, 0.1)
+			var tail := _joint(root, root, "tails", Vector3(0, 1.0, 0.15))
+			Sculpt.part(tail, "bee_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return BLACK if fmod(at.z * 3.4 + 0.2, 1.0) > 0.52 else tint
+				m.egg(Vector3(0, 0, 0.42), Vector3(0.96, 0.88, 1.15), honey, NONE, 5, 0.16, 0.25, 20, 6)
+				m.paint = Callable()
+				m.tube([Vector3(0, -0.15, 0.94), Vector3(0, -0.2, 1.12)], 0.035, 0.002, BLACK)
+				m.fuzz(Vector3(0, 0, 0.2), Vector3(0.9, 0.82, 0.7), honey.lightened(0.25), 130, 0.07, 0.018))
+			Sculpt.part(root, "bee_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 1.05, -0.12), Vector3(0.84, 0.8, 0.78), honey.darkened(0.4))
+				m.fuzz(Vector3(0, 1.05, -0.12), Vector3(0.84, 0.8, 0.78), Color(0.95, 0.75, 0.38), 420, 0.1, 0.02))
+			var head := _joint(root, root, "heads", Vector3(0, 1.08, -0.52))
+			Sculpt.part(head, "bee_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.08), Vector3(0.62, 0.6, 0.42), Color(0.2, 0.13, 0.08))
+				m.fuzz(Vector3(0, 0.08, -0.05), Vector3(0.6, 0.5, 0.4), honey.lightened(0.2), 110, 0.06, 0.016)
+				m.tube([Vector3(0, -0.2, -0.2), Vector3(0, -0.36, -0.28)], 0.05, 0.015, Color(0.4, 0.2, 0.08))
+				_feelers(m, Vector3(0, 0.18, -0.2), BLACK, 0.45, 0.026))
+			_eyes(head, Vector3(0, 0.04, -0.14), 0.25, Vector3(0.19, 0.33, 0.24), Color(0.1, 0.07, 0.07), Color(0.6, 0.5, 0.4))
 			for side in [-1.0, 1.0]:
-				_wing(root, Vector3(0, 1.45, 0.0), Vector3(0.95, 0.04, 0.55), side, WING)
-			_legs(root, 6, 0.6, 0.6, 0.5, BLACK, 0.06)
+				_wing(root, root, "bee_a", Vector3(0, 1.42, -0.12), 1.3, 0.55, side, 0.35)
+				_wing(root, root, "bee_b", Vector3(0, 1.38, 0.1), 0.85, 0.42, side, 0.75)
+			_legs(root, root, "bee", 6, 0.72, 0.72, 0.6, Color(0.14, 0.09, 0.07), 0.06, 0.1)
 		"luna":
-			var mint := Color(0.7, 0.98, 0.75)
-			S.ball(root, Vector3(0.6, 0.6, 1.15), WHITE, Vector3(0, 1.0, 0.25))
-			S.ball(root, Vector3(0.62, 0.6, 0.55), WHITE, Vector3(0, 1.15, -0.45))
-			_eyes(root, Vector3(0, 1.2, -0.68), 0.17, 0.23, Color(0.15, 0.2, 0.4))
+			var mint := Color(0.62, 0.88, 0.66)
+			var cream := Color(0.95, 0.93, 0.84)
+			var tail := _joint(root, root, "tails", Vector3(0, 1.0, 0.0))
+			Sculpt.part(tail, "luna_back", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, 0.35), Vector3(0.5, 0.5, 1.05), cream, NONE, 5, 0.1, 0.3)
+				m.fuzz(Vector3(0, 0, 0.3), Vector3(0.5, 0.5, 0.9), WHITE, 220, 0.08, 0.022))
+			Sculpt.part(root, "luna_chest", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 1.08, -0.2), Vector3(0.66, 0.66, 0.66), WHITE)
+				m.fuzz(Vector3(0, 1.08, -0.2), Vector3(0.66, 0.66, 0.66), WHITE, 420, 0.1, 0.026))
+			var head := _joint(root, root, "heads", Vector3(0, 1.16, -0.52))
+			Sculpt.part(head, "luna_head", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.05), Vector3(0.44, 0.42, 0.36), cream)
+				for side in [-1.0, 1.0]:
+					# Feathery antennae.
+					var bow := [Vector3(side * 0.08, 0.16, -0.12), Vector3(side * 0.3, 0.42, -0.3), Vector3(side * 0.62, 0.52, -0.45)]
+					m.tube(bow, 0.022, 0.006, Color(0.8, 0.62, 0.3), 5)
+					for k in 9:
+						var t := (k + 1) / 10.0
+						var at: Vector3 = bow[0].lerp(bow[1], minf(1.0, t * 2.0)).lerp(bow[1].lerp(bow[2], maxf(0.0, t * 2.0 - 1.0)), 1.0 if t > 0.5 else 0.0)
+						for way in [-1.0, 1.0]:
+							m.tube([at, at + Vector3(side * 0.05, way * 0.13 * sin(t * PI), way * -0.07)], 0.01, 0.002, Color(0.88, 0.74, 0.42), 4))
+			_eyes(head, Vector3(0, 0.03, -0.12), 0.18, Vector3(0.14, 0.17, 0.14), Color(0.07, 0.07, 0.12), Color(0.6, 0.7, 0.9))
 			for side in [-1.0, 1.0]:
-				S.rod(root, Vector3(side * 0.12, 1.38, -0.5), Vector3(side * 0.55, 1.9, -0.75), 0.05, Color(0.9, 0.8, 0.45), 0.09)
-				_wing(root, Vector3(0, 1.2, -0.15), Vector3(1.5, 0.05, 1.05), side, Color(mint, 0.92))
-				_wing(root, Vector3(0, 1.1, 0.55), Vector3(0.9, 0.05, 0.9), side, Color(mint.darkened(0.08), 0.92))
-				var joint: Node3D = root.get_meta("wings")[-1]
-				S.ball(joint, Vector3(0.22, 0.04, 0.85), mint, Vector3(side * 0.55, 0, 0.7))
-				var front: Node3D = root.get_meta("wings")[-2]
-				S.ball(front, Vector3(0.28, 0.07, 0.28), Color(0.95, 0.75, 0.35), Vector3(side * 0.85, 0.01, 0.1), 0.4)
-			_legs(root, 6, 0.65, 0.55, 0.45, Color(0.6, 0.45, 0.5), 0.05)
+				for pair in 2:
+					var key := "luna_%d" % pair
+					var hinge := _wing(root, root, key, Vector3(0, 1.24 - pair * 0.08, -0.25 + pair * 0.45), 1.75 - pair * 0.45, 1.15 - pair * 0.15, side, -0.1 + pair * 0.65, mint.darkened(pair * 0.06), Color(0.5, 0.35, 0.45), true)
+					Sculpt.part(hinge, "%s_mark_%d" % [key, side], "petal", Vector3.ZERO, func(m) -> void:
+						var at := Vector3(side * 1.0, 0.1, 0.02) if pair == 0 else Vector3(side * 0.55, 0.07, 0.45)
+						m.body([at, at + Vector3(0, 0.02, 0)], [Vector2(0.15, 0.13), Vector2(0.12, 0.1)], Color(0.9, 0.6, 0.25), NONE, 0, 12, Vector3.BACK)
+						m.body([at + Vector3(0, 0.02, 0), at + Vector3(0, 0.035, 0)], [Vector2(0.07, 0.06), Vector2(0.05, 0.04)], Color(0.25, 0.12, 0.2), NONE, 0, 10, Vector3.BACK)
+						if pair == 1:
+							# The long twisting tail of a luna moth.
+							m.blade(Transform3D(Basis(Vector3(0, 0, -side), Vector3(side * 0.35, 0, 0.94), Vector3.UP).orthonormalized(), Vector3(side * 0.55, 0.06, 0.55)), 1.5, 0.36, -0.35, 0.75, 0.2, mint.darkened(0.06), mint.lightened(0.2), 9))
+			_legs(root, root, "luna", 6, 0.72, 0.6, 0.5, Color(0.5, 0.34, 0.4), 0.045, 0.08)
 		"firefly":
-			var shell := Color(0.22, 0.17, 0.2)
-			S.ball(root, Vector3(0.62, 0.52, 0.85), shell, Vector3(0, 1.15, 0.05))
-			S.ball(root, Vector3(0.58, 0.52, 0.65), Color(1.0, 0.95, 0.35), Vector3(0, 1.02, 0.7), 2.2)
-			S.ball(root, Vector3(0.62, 0.4, 0.4), Color(0.95, 0.4, 0.15), Vector3(0, 1.25, -0.42))
-			S.ball(root, Vector3(0.48, 0.44, 0.4), shell, Vector3(0, 1.22, -0.68))
-			_eyes(root, Vector3(0, 1.28, -0.85), 0.16, 0.22)
-			_antennae(root, Vector3(0, 1.4, -0.72), shell, 0.55)
+			var shell := Color(0.16, 0.12, 0.13)
+			var tail := _joint(root, root, "tails", Vector3(0, 1.1, 0.1))
+			Sculpt.part(tail, "fly_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.0, 0.25), Vector3(0.52, 0.42, 0.9), shell.lightened(0.05), NONE, 4)
+				for side in [-1.0, 1.0]:
+					# Wing covers held open, edged in gold.
+					m.blade(Transform3D(Basis(Vector3.UP, side * 0.35) * Basis(Vector3.RIGHT, 1.35), Vector3(side * 0.14, 0.24, -0.15)), 1.05, 0.36, 0.1, 0.5, -0.4, shell, Color(0.75, 0.5, 0.15), 7))
+			Sculpt.part(tail, "fly_lamp", "", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.06, 0.66), Vector3(0.52, 0.48, 0.62), Color.WHITE, NONE, 3, 0.08, 0.2), Color(1.0, 0.93, 0.35), 2.2)
+			Sculpt.part(root, "fly_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return BLACK if absf(at.x) < 0.11 and at.y > 1.2 else tint
+				m.egg(Vector3(0, 1.18, -0.3), Vector3(0.68, 0.46, 0.56), Color(0.85, 0.3, 0.1), NONE, 0, 0.0, 0.0, 36, 4))
+			var head := _joint(root, root, "heads", Vector3(0, 1.16, -0.56))
+			Sculpt.part(head, "fly_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.06), Vector3(0.42, 0.36, 0.34), shell)
+				_feelers(m, Vector3(0, 0.1, -0.14), shell, 0.75, 0.026))
+			_eyes(head, Vector3(0, 0.03, -0.12), 0.18, Vector3(0.18, 0.21, 0.19), Color(0.3, 0.12, 0.08), Color(0.95, 0.7, 0.4))
 			for side in [-1.0, 1.0]:
-				_wing(root, Vector3(0, 1.42, 0.05), Vector3(0.95, 0.04, 0.45), side, WING)
-			_legs(root, 6, 0.8, 0.45, 0.4, shell, 0.045)
+				_wing(root, root, "fly", Vector3(0, 1.36, -0.05), 1.15, 0.5, side, 0.45)
+			_legs(root, root, "fly", 6, 0.85, 0.58, 0.5, shell, 0.045, 0.06)
 			var light := OmniLight3D.new()
 			light.light_color = Color(1.0, 0.9, 0.4)
 			light.light_energy = 1.4
@@ -199,198 +295,484 @@ static func bug(id: String) -> Node3D:
 			light.position = Vector3(0, 1.0, 0.8)
 			root.add_child(light)
 		"spider":
-			var body := Color(0.28, 0.16, 0.38)
-			S.ball(root, Vector3(1.05, 0.9, 1.1), body, Vector3(0, 0.95, 0.5))
-			S.ball(root, Vector3(0.34, 0.14, 0.5), Color(0.95, 0.3, 0.55), Vector3(0, 1.39, 0.55), 0.3)
-			S.ball(root, Vector3(0.75, 0.58, 0.7), body.lightened(0.12), Vector3(0, 0.8, -0.35))
-			_eyes(root, Vector3(0, 0.95, -0.65), 0.15, 0.25)
-			for side in [-1.0, 1.0]:
-				S.ball(root, Vector3.ONE * 0.12, BLACK, Vector3(side * 0.3, 1.02, -0.55))
-				S.rod(root, Vector3(side * 0.12, 0.68, -0.65), Vector3(side * 0.08, 0.45, -0.78), 0.07, WHITE, 0.01)
-			_legs(root, 8, 0.75, 0.95, 0.75, body.darkened(0.25), 0.065)
+			var plum := Color(0.24, 0.13, 0.3)
+			var tail := _joint(root, root, "tails", Vector3(0, 0.85, -0.05))
+			Sculpt.part(tail, "spider_back", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					# A pink hourglass down the back, with pale chevrons.
+					if at.y > 0.28 and absf(at.x) < 0.05 + absf(at.z - 0.62) * 0.42 and absf(at.z - 0.62) < 0.3:
+						return Color(0.9, 0.22, 0.45)
+					return tint.lightened(0.22) if at.y > 0.0 and fmod(at.z * 4.0 + absf(at.x) * 3.0, 1.0) < 0.22 else tint
+				m.egg(Vector3(0, 0.12, 0.62), Vector3(1.14, 1.0, 1.3), plum, NONE, 0, -0.05, 0.1, 48, 5)
+				m.paint = Callable()
+				m.fuzz(Vector3(0, 0.12, 0.62), Vector3(1.14, 1.0, 1.3), plum.lightened(0.25), 300, 0.08)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.06, 0.0, 1.2), Vector3(side * 0.08, 0.0, 1.36)], 0.045, 0.015, plum.darkened(0.3)))
+			Sculpt.part(root, "spider_chest", "fuzz", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.78, -0.4), Vector3(0.78, 0.56, 0.92), plum.lightened(0.1))
+				m.fuzz(Vector3(0, 0.78, -0.4), Vector3(0.78, 0.56, 0.92), plum.lightened(0.3), 190, 0.06))
+			var head := _joint(root, root, "heads", Vector3(0, 0.8, -0.72))
+			Sculpt.part(head, "spider_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, -0.05), Vector3(0.52, 0.44, 0.38), plum)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.11, -0.08, -0.2), Vector3(side * 0.13, -0.22, -0.3), Vector3(side * 0.1, -0.34, -0.27)], 0.085, 0.045, plum.lightened(0.12), 9)
+					m.tube([Vector3(side * 0.1, -0.33, -0.27), Vector3(side * 0.06, -0.47, -0.22)], 0.035, 0.003, Color(0.9, 0.85, 0.75), 7)
+					m.tube([Vector3(side * 0.2, -0.1, -0.15), Vector3(side * 0.32, 0.02, -0.42), Vector3(side * 0.24, -0.16, -0.6)], 0.05, 0.03, plum, 7))
+			for eye in [[0.1, 0.05, 0.17], [0.23, 0.08, 0.11], [0.1, 0.19, 0.08], [0.2, 0.2, 0.07]]:
+				for side in [-1.0, 1.0]:
+					var at := Vector3(side * eye[0], eye[1], -0.2 + eye[1] * 0.5 - absf(eye[0]) * -0.25)
+					S.dress(S.ball(head, Vector3.ONE * eye[2], Color(0.06, 0.05, 0.08), at), "eye")
+					S.dress(S.ball(head, Vector3.ONE * eye[2] * 0.3, Color(0.85, 0.75, 0.95), at + Vector3(0.02, eye[2] * 0.2, -eye[2] * 0.4)), "eye")
+			_legs(root, root, "spider", 8, 0.78, 1.25, 1.0, plum.darkened(0.2), 0.075, 0.55)
 		"dragonfly":
-			var blue := Color(0.1, 0.68, 0.85)
-			S.ball(root, Vector3(0.55, 0.52, 0.75), blue, Vector3(0, 1.25, -0.1))
-			for i in 7:
-				var w := 0.3 - i * 0.018
-				S.ball(root, Vector3(w, w, 0.34), blue if i % 2 == 0 else Color(0.08, 0.3, 0.5), Vector3(0, 1.22, 0.38 + i * 0.25))
-			S.ball(root, Vector3(0.6, 0.45, 0.4), blue.darkened(0.15), Vector3(0, 1.3, -0.6))
-			_eyes(root, Vector3(0, 1.4, -0.74), 0.24, 0.34, Color(0.05, 0.3, 0.25))
+			var blue := Color(0.06, 0.5, 0.68)
+			var dark := Color(0.05, 0.16, 0.26)
+			var tail := _joint(root, root, "tails", Vector3(0, 1.22, 0.15))
+			Sculpt.part(tail, "dragon_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return dark if fmod(at.z * 3.6 + 0.1, 1.0) < 0.26 else tint
+				m.body([Vector3(0, 0, -0.1), Vector3(0, 0.02, 0.25), Vector3(0, 0.02, 1.0), Vector3(0, 0.0, 1.65), Vector3(0, -0.03, 1.95)],
+						[Vector2(0.15, 0.15), Vector2(0.17, 0.17), Vector2(0.1, 0.1), Vector2(0.12, 0.1), Vector2(0.03, 0.03)], blue, NONE, 8, 14)
+				m.paint = Callable()
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.04, 0, 1.88), Vector3(side * 0.08, 0, 2.08)], 0.025, 0.006, dark))
+			Sculpt.part(root, "dragon_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return dark if absf(fmod(at.z * 3.0 + at.y * 2.0, 1.0)) < 0.25 else tint
+				m.egg(Vector3(0, 1.25, -0.12), Vector3(0.56, 0.62, 0.82), blue, NONE, 0, 0.0, 0.0, 32, 5))
+			var head := _joint(root, root, "heads", Vector3(0, 1.3, -0.56))
+			Sculpt.part(head, "dragon_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.04, -0.08), Vector3(0.44, 0.38, 0.32), blue.darkened(0.2), Color(0.5, 0.6, 0.35))
+				_feelers(m, Vector3(0, 0.1, -0.2), dark, 0.2, 0.014))
+			_eyes(head, Vector3(0, 0.06, -0.06), 0.18, Vector3(0.33, 0.37, 0.36), Color(0.05, 0.36, 0.3), Color(0.5, 0.9, 0.75))
 			for side in [-1.0, 1.0]:
-				_wing(root, Vector3(0, 1.52, -0.22), Vector3(1.5, 0.03, 0.36), side, WING)
-				_wing(root, Vector3(0, 1.48, 0.2), Vector3(1.3, 0.03, 0.34), side, WING)
-			_legs(root, 6, 0.9, 0.45, 0.35, Color(0.06, 0.2, 0.3), 0.04)
+				_wing(root, root, "dragon_a", Vector3(0, 1.52, -0.25), 1.95, 0.42, side, -0.08)
+				_wing(root, root, "dragon_b", Vector3(0, 1.48, 0.1), 1.75, 0.48, side, 0.22)
+			_legs(root, root, "dragon", 6, 0.98, 0.52, 0.4, dark, 0.04, 0.02)
 	return root
 
+
+static func _dice(pick: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = pick
+	return rng
+
+
+## One overlapping armour plate of a woodlouse.
+static func _plate(m, at: Vector3, high: float, color: Color) -> void:
+	var mid := at + Vector3(0, high * 0.42, 0)
+	var rings := [[-0.17, 0.5], [-0.15, 0.6], [0.0, 0.66], [0.13, 0.72], [0.17, 0.71], [0.18, 0.55]]
+	var path := []
+	var sizes := []
+	for ring in rings:
+		path.append(mid + Vector3(0, 0, ring[0]))
+		sizes.append(Vector2(high * ring[1], high * ring[1] * 0.78))
+	m.paint = func(spot: Vector3, tint: Color) -> Color:
+		return tint.darkened(0.55) if spot.z < at.z - 0.1 else tint.lightened(0.2) if spot.z > at.z + 0.1 else tint
+	m.body(path, sizes, color, color.darkened(0.5), 0, 24, Vector3.UP, 2)
+	m.paint = Callable()
+
+
+## Hornets and wasps: pinched waist, banded tail and a real sting.
+static func _stinger(root: Node3D, parent: Node3D, key: String, gold: Color, dark: float) -> void:
+	var tail := _joint(root, parent, "tails", Vector3(0, 1.05, 0.14))
+	Sculpt.part(tail, key + "_back", "chitin", Vector3.ZERO, func(m) -> void:
+		m.tube([Vector3(0, 0, -0.1), Vector3(0, 0.02, 0.12)], 0.08, 0.07, BLACK)
+		m.paint = func(at: Vector3, tint: Color) -> Color:
+			return BLACK if fmod(at.z * 3.3 + 0.55 + cos(at.x * 9.0) * 0.08, 1.0) < 0.45 else tint
+		m.egg(Vector3(0, -0.02, 0.66), Vector3(0.78, 0.72, 1.25), gold, NONE, 5, 0.25, 0.4, 24, 6)
+		m.paint = Callable()
+		m.tube([Vector3(0, -0.24, 1.2), Vector3(0, -0.33, 1.42), Vector3(0, -0.46, 1.6)], 0.07, 0.002, BLACK, 8))
+	Sculpt.part(parent, key + "_chest", "chitin", Vector3.ZERO, func(m) -> void:
+		m.egg(Vector3(0, 1.14, -0.18), Vector3(0.66, 0.66, 0.74), Color(0.26, 0.11, 0.06))
+		m.fuzz(Vector3(0, 1.14, -0.18), Vector3(0.66, 0.66, 0.74), Color(0.5, 0.28, 0.12), 80, 0.09))
+	var head := _joint(root, parent, "heads", Vector3(0, 1.16, -0.58))
+	Sculpt.part(head, key + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, 0.27, 0), Vector3(0, 0.15, -0.06), Vector3(0, -0.08, -0.1), Vector3(0, -0.27, -0.12)],
+				[Vector2(0.1, 0.06), Vector2(0.3, 0.19), Vector2(0.22, 0.17), Vector2(0.08, 0.07)], gold, NONE, 0, 16, Vector3.BACK)
+		for side in [-1.0, 1.0]:
+			m.tube([Vector3(side * 0.12, -0.2, -0.18), Vector3(side * 0.16, -0.32, -0.27), Vector3(side * 0.02, -0.38, -0.32)], 0.05, 0.006, Color(0.2, 0.08, 0.04), 8)
+		_feelers(m, Vector3(0, 0.18, -0.16), Color(0.2, 0.09, 0.05), 0.6, 0.03))
+	_eyes(head, Vector3(0, 0.08, -0.1), 0.25, Vector3(0.16, 0.34, 0.24), Color(0.25, 0.05, 0.04), Color(0.9, 0.45, 0.25))
+	for side in [-1.0, 1.0]:
+		_wing(root, parent, key + "_a", Vector3(0, 1.45, -0.15), 1.5, 0.46, side, 0.4, Color(0.95, 0.75, 0.45, 0.42))
+		_wing(root, parent, key + "_b", Vector3(0, 1.42, 0.05), 1.0, 0.36, side, 0.75, Color(0.95, 0.75, 0.45, 0.42))
+	_legs(root, parent, key, 6, 0.8, 0.75, 0.6, Color(0.24, 0.11, 0.05) * dark, 0.055, 0.1)
+
+
+# --- small enemies -------------------------------------------------------------
 
 static func minion(id: String, color: Color, size: float) -> Node3D:
 	var root := _root()
 	var body := S.pivot(root)
 	body.scale = Vector3.ONE * (size / 0.55)
-	var dark := color.darkened(0.45)
+	var dark := color.darkened(0.5)
+	var eye := Vector3(0.13, 0.15, 0.13)
 	if id == "pod":
-		S.ball(body, Vector3(0.8, 1.05, 0.8), color, Vector3(0, 0.55, 0))
-		for i in 6:
-			var a := TAU * i / 6.0
-			S.rod(body, Vector3(cos(a) * 0.15, 0.95, sin(a) * 0.15), Vector3(cos(a) * 0.4, 1.2, sin(a) * 0.4), 0.09, Color(0.35, 0.65, 0.2), 0.01)
-		S.ball(body, Vector3(0.2, 0.5, 0.1), Color(1.0, 0.9, 0.5), Vector3(0, 0.6, -0.38), 0.8)
+		Sculpt.part(body, "pod", "petal", Vector3.ZERO, func(m) -> void:
+			m.paint = func(at: Vector3, tint: Color) -> Color:
+				return tint.darkened(0.28 * pow(absf(sin(atan2(at.z, at.x) * 4.0)), 6.0))
+			m.body([Vector3(0, 0.0, 0), Vector3(0, 0.14, 0), Vector3(0, 0.52, 0), Vector3(0, 0.9, 0), Vector3(0, 1.06, 0)],
+					[Vector2(0.1, 0.1), Vector2(0.33, 0.33), Vector2(0.43, 0.43), Vector2(0.26, 0.26), Vector2(0.06, 0.06)], color, NONE, 0, 32, Vector3.BACK)
+			m.paint = Callable()
+			for i in 7:
+				m.blade(Transform3D(Basis(Vector3.UP, TAU * i / 7.0) * Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.95, 0)), 0.55, 0.2, 0.9, 0.4, 0.3, Color(0.2, 0.42, 0.12), Color(0.45, 0.68, 0.24), 5))
+		S.ball(body, Vector3(0.14, 0.46, 0.12), Color(1.0, 0.85, 0.4), Vector3(0, 0.56, -0.36), 0.6)
 		return root
+	if id == "wasp":
+		body.scale *= 0.72
+		_stinger(root, body, "wasp", color, 0.8)
+		return root
+	var head_at := Vector3(0, 0.52, -0.36)
+	var head := _joint(root, body, "heads", head_at)
+	var tail := _joint(root, body, "tails", Vector3(0, 0.5, -0.05))
+	var eye_color := Color(0.09, 0.07, 0.07)
+	var glint := color.lightened(0.5)
 	match id:
 		"aphid":
-			S.ball(body, Vector3(0.8, 0.75, 0.95), color, Vector3(0, 0.55, 0.15))
-			S.ball(body, Vector3(0.48, 0.44, 0.44), color.darkened(0.12), Vector3(0, 0.55, -0.4))
-			for side in [-1.0, 1.0]:
-				S.rod(body, Vector3(side * 0.18, 0.75, 0.5), Vector3(side * 0.3, 1.05, 0.75), 0.04, dark)
-		"grub", "tick":
-			for i in 3:
-				var w := 0.7 - absf(i - 1) * 0.12
-				S.ball(body, Vector3(w, w * 0.85, 0.45), color if i != 1 else color.darkened(0.08), Vector3(0, 0.45, -0.1 + i * 0.28))
-			S.ball(body, Vector3(0.42, 0.38, 0.36), dark.lightened(0.15), Vector3(0, 0.42, -0.45))
-		"wasp":
-			for i in 3:
-				S.ball(body, Vector3(0.5 - i * 0.07, 0.46 - i * 0.07, 0.3), color if i != 1 else Color(0.1, 0.08, 0.08), Vector3(0, 0.9, 0.1 + i * 0.24))
-			S.ball(body, Vector3(0.45, 0.42, 0.45), Color(0.15, 0.1, 0.08), Vector3(0, 0.95, -0.25))
-			S.rod(body, Vector3(0, 0.86, 0.68), Vector3(0, 0.75, 1.0), 0.07, Color(0.1, 0.08, 0.08), 0.01)
-			for side in [-1.0, 1.0]:
-				_wing(root, Vector3(0, 1.22, -0.1), Vector3(0.8, 0.03, 0.34), side, WING)
+			Sculpt.part(tail, id + "_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.06, 0.2), Vector3(0.82, 0.78, 1.0), color, color.lightened(0.35), 5, 0.0, -0.15)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.2, 0.28, 0.45), Vector3(side * 0.3, 0.52, 0.72)], 0.045, 0.03, dark))
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3.ZERO, Vector3(0.44, 0.4, 0.38), color.darkened(0.12))
+				_feelers(m, Vector3(0, 0.1, -0.1), dark, 0.75, 0.02))
+		"grub":
+			Sculpt.part(tail, id + "_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.body([Vector3(0, -0.02, -0.25), Vector3(0, 0.12, 0.05), Vector3(0, 0.14, 0.4), Vector3(0, -0.05, 0.75), Vector3(0, -0.16, 0.85)],
+						[Vector2(0.18, 0.16), Vector2(0.32, 0.29), Vector2(0.35, 0.31), Vector2(0.24, 0.2), Vector2(0.05, 0.05)], color, color.lightened(0.25), 7, 16))
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.04, 0), Vector3(0.42, 0.38, 0.34), Color(0.5, 0.24, 0.1))
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.1, -0.12, -0.13), Vector3(side * 0.1, -0.2, -0.24), Vector3(side * 0.01, -0.22, -0.28)], 0.045, 0.005, Color(0.18, 0.08, 0.04)))
+		"tick":
+			Sculpt.part(tail, id + "_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.paint = func(at: Vector3, tint: Color) -> Color:
+					return color.lightened(0.45) if at.y > 0.0 and at.z < 0.05 else tint
+				m.egg(Vector3(0, -0.05, 0.18), Vector3(0.92, 0.5, 1.05), color, dark, 0, 0.0, -0.2, 32, 4))
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.08, 0.02), Vector3(0.3, 0.24, 0.3), dark)
+				m.tube([Vector3(0, -0.1, -0.1), Vector3(0, -0.15, -0.3)], 0.06, 0.02, dark.darkened(0.3)))
 		"icemite", "snowflea":
-			S.ball(body, Vector3(0.75, 0.62, 0.8), color, Vector3(0, 0.5, 0.1))
-			for i in 5:
-				var a := TAU * i / 5.0
-				S.rod(body, Vector3(0, 0.6, 0.1), Vector3(cos(a) * 0.4, 1.0, 0.1 + sin(a) * 0.4), 0.09, WHITE, 0.01)
-			S.ball(body, Vector3(0.42, 0.38, 0.38), dark, Vector3(0, 0.45, -0.38))
+			Sculpt.part(tail, id + "_back", "ice", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, 0.16), Vector3(0.78, 0.62, 0.86), color, color.lightened(0.3))
+				for i in 9:
+					# Three-sided crystals growing out of the back.
+					var a := i * 2.4
+					var at := Vector3(cos(a) * 0.05 * i * 0.6, 0.24, 0.14 + sin(a) * 0.05 * i * 0.6)
+					var out := Vector3(cos(a) * 0.07 * i, 0.6 - i * 0.035, sin(a) * 0.07 * i) * (1.0 if id == "icemite" else 0.7)
+					m.tube([at, at + out], 0.1, 0.004, Color(0.85, 0.94, 1.0), 4))
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3.ZERO, Vector3(0.4, 0.36, 0.34), dark)
+				_feelers(m, Vector3(0, 0.1, -0.1), dark, 0.4, 0.02))
 		"golden":
-			S.ball(body, Vector3(0.85, 0.65, 0.95), color, Vector3(0, 0.55, 0.15), 0.9)
-			S.box(body, Vector3(0.04, 0.04, 0.6), dark, Vector3(0, 0.86, 0.15))
-			S.ball(body, Vector3(0.45, 0.4, 0.4), dark, Vector3(0, 0.5, -0.4))
+			Sculpt.part(tail, id + "_back", "", Vector3.ZERO, func(m) -> void:
+				for side in [-1.0, 1.0]:
+					m.egg(Vector3(side * 0.18, 0.04, 0.2), Vector3(0.5, 0.64, 1.0), Color.WHITE, NONE, 0, 0.0, 0.1, 18), color, 0.45)
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3.ZERO, Vector3(0.46, 0.38, 0.38), dark)
+				_feelers(m, Vector3(0, 0.1, -0.1), dark, 0.5))
 		"weevil":
-			S.ball(body, Vector3(0.8, 0.72, 0.85), color, Vector3(0, 0.55, 0.2))
-			S.ball(body, Vector3(0.62, 0.3, 0.62), color.darkened(0.35), Vector3(0, 0.88, 0.2))
-			S.ball(body, Vector3(0.45, 0.42, 0.42), dark, Vector3(0, 0.5, -0.32))
-			S.rod(body, Vector3(0, 0.48, -0.45), Vector3(0, 0.28, -0.9), 0.07, dark)
+			Sculpt.part(tail, id + "_back", "chitin", Vector3.ZERO, func(m) -> void:
+				_covers(m, Vector3(0, 0.04, 0.24), Vector3(0.82, 0.76, 0.98), color, func(at: Vector3, tint: Color) -> Color:
+					return tint.darkened(0.45) if sin(at.x * 30.0) * sin(at.z * 22.0) > 0.45 else tint))
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0, 0.02), Vector3(0.42, 0.4, 0.4), dark)
+				m.tube([Vector3(0, -0.02, -0.12), Vector3(0, -0.02, -0.34), Vector3(0, -0.24, -0.58)], 0.085, 0.05, dark, 10)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.05, -0.04, -0.34), Vector3(side * 0.28, 0.1, -0.42), Vector3(side * 0.36, 0.0, -0.6)], 0.02, 0.035, dark.darkened(0.3), 6))
 		"flea":
-			S.ball(body, Vector3(0.45, 0.8, 0.75), color, Vector3(0, 0.62, 0.15))
-			S.ball(body, Vector3(0.35, 0.38, 0.35), dark.lightened(0.1), Vector3(0, 0.72, -0.28))
+			Sculpt.part(tail, id + "_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.12, 0.18), Vector3(0.46, 0.84, 0.86), color, NONE, 6)
+				m.fuzz(Vector3(0, 0.12, 0.2), Vector3(0.46, 0.84, 0.86), dark, 40, 0.12))
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.06, 0.02), Vector3(0.34, 0.42, 0.36), dark.lightened(0.15)))
 		"leafcutter", "angryant":
-			S.ball(body, Vector3(0.48, 0.44, 0.58), color, Vector3(0, 0.55, 0.42))
-			S.ball(body, Vector3(0.26, 0.26, 0.34), dark, Vector3(0, 0.52, 0.02))
-			S.ball(body, Vector3(0.48, 0.42, 0.44), color.darkened(0.15), Vector3(0, 0.56, -0.32))
+			tail.position = Vector3(0, 0.55, 0.1)
+			Sculpt.part(tail, id + "_back", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.02, 0.4), Vector3(0.52, 0.48, 0.68), color, NONE, 4, 0.08, 0.1)
+				m.egg(Vector3(0, 0.02, 0.04), Vector3(0.14, 0.22, 0.14), dark))
+			Sculpt.part(body, id + "_chest", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.54, -0.08), Vector3(0.28, 0.3, 0.52), color.darkened(0.2), NONE, 2))
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, 0.04, -0.04), Vector3(0.5, 0.42, 0.44), color.darkened(0.1), NONE, 0, 0.0, -0.25)
+				for side in [-1.0, 1.0]:
+					m.tube([Vector3(side * 0.14, -0.06, -0.2), Vector3(side * 0.2, -0.08, -0.38), Vector3(side * 0.03, -0.08, -0.48)], 0.055, 0.008, dark, 8)
+				_feelers(m, Vector3(0, 0.16, -0.12), dark, 0.6, 0.02))
 			if id == "leafcutter":
-				var leaf := S.ball(body, Vector3(0.08, 0.85, 0.7), Color(0.9, 0.55, 0.1), Vector3(0, 1.1, 0.15))
-				leaf.rotation.x = -0.4
+				Sculpt.part(head, "leafcutter_leaf", "petal", Vector3.ZERO, func(m) -> void:
+					m.blade(Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.45), Vector3(0, 0.0, -0.25)), 1.35, 0.9, 0.5, 0.45, 0.25, Color(0.55, 0.3, 0.06), Color(0.95, 0.6, 0.15), 7))
 		"crawler":
-			S.ball(body, Vector3(0.6, 0.45, 0.9), color, Vector3(0, 0.42, 0.1))
-			for i in 8:
-				var at := Vector3(sin(i * 2.4) * 0.25, 0.55, -0.2 + i * 0.09)
-				S.rod(body, at, at + Vector3(sin(i * 5.1) * 0.3, 0.45, 0.25), 0.05, color.lightened(0.2), 0.01)
-	_eyes(body, Vector3(0, 0.95 if id == "wasp" else (0.75 if id == "flea" else 0.6), -0.52), 0.13, 0.2)
-	if id != "wasp":
-		_legs(root, 6, 0.28 * size / 0.55, 0.55 * size / 0.55, 0.4 * size / 0.55, dark, 0.045)
+			Sculpt.part(tail, id + "_back", "petal", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.06, 0.16), Vector3(0.62, 0.46, 0.95), color, NONE, 4)
+				for i in 16:
+					var a := i * 2.4
+					m.blade(Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.55 + (i % 3) * 0.2), Vector3(sin(a) * 0.14, 0.1, 0.15 + cos(a) * 0.25)), 0.62, 0.17, 0.5, 0.35, 0.35, color.darkened(0.3), color.lightened(0.25), 4))
+			Sculpt.part(head, id + "_head", "chitin", Vector3.ZERO, func(m) -> void:
+				m.egg(Vector3(0, -0.06, 0), Vector3(0.36, 0.32, 0.32), dark))
+	_eyes(head, Vector3(0, 0.05, -0.1), 0.15, eye, eye_color, glint)
+	_legs(root, body, id, 6, 0.36, 0.62, 0.48, dark, 0.045, 0.14)
 	return root
 
 
-## Bosses are big. Each has two nodes in metadata "weak" that glow.
+# --- bosses ----------------------------------------------------------------------
+
+## Bosses are big. Each has two parts in metadata "weak" that break off.
 static func boss(id: String) -> Node3D:
 	var root := _root()
 	var weak := []
 	match id:
 		"winter":
-			var ice := Color(0.6, 0.82, 1.0)
-			S.cylinder(root, 2.6, 4.2, Color(0.8, 0.9, 1.0, 0.8), Vector3(0, 2.6, 0), 0.15, 1.1)
-			S.ball(root, Vector3(3.0, 2.6, 2.4), ice, Vector3(0, 5.2, 0))
-			S.ball(root, Vector3(2.0, 2.0, 1.9), Color(0.9, 0.96, 1.0), Vector3(0, 7.2, -0.1))
-			for side in [-1.0, 1.0]:
-				S.ball(root, Vector3(0.38, 0.22, 0.2), Color(0.2, 0.8, 1.0), Vector3(side * 0.42, 7.35, -1.0), 3.0)
-				var arm := S.pivot(root, Vector3(side * 1.5, 5.6, 0))
-				S.rod(arm, Vector3.ZERO, Vector3(side * 1.7, -0.8, -0.6), 0.42, ice, 0.3)
-				S.rod(arm, Vector3(side * 1.7, -0.8, -0.6), Vector3(side * 2.2, -0.2, -1.8), 0.3, ice, 0.02)
-				root.get_meta("arms").append(arm)
-			var crown := S.pivot(root, Vector3(0, 8.2, 0))
-			for i in 7:
-				var a := TAU * i / 7.0
-				S.rod(crown, Vector3(cos(a) * 0.75, 0, sin(a) * 0.75), Vector3(cos(a) * 1.15, 1.3, sin(a) * 1.15), 0.25, Color(0.5, 0.9, 1.0), 0.01)
-			var heart := S.ball(root, Vector3(0.9, 1.2, 0.5), Color(0.2, 0.6, 1.0), Vector3(0, 5.1, -1.2), 2.0)
-			for i in 10:
-				var a := TAU * i / 10.0
-				var shard := S.box(root, Vector3(0.22, 1.0, 0.22), WHITE, Vector3(cos(a) * 3.6, 3.0 + sin(a * 3.0), sin(a) * 3.6), 0.5)
-				shard.rotation = Vector3(0.4, a, 0.5)
-			weak = [crown, heart]
+			weak = _winter(root)
 		"autumn":
-			var cloak := Color(0.28, 0.12, 0.1)
-			S.cylinder(root, 2.3, 5.0, cloak, Vector3(0, 3.2, 0), 0.0, 0.7)
-			S.ball(root, Vector3(2.4, 2.5, 2.2), cloak.darkened(0.2), Vector3(0, 6.3, 0.15))
-			var mask := S.pivot(root, Vector3(0, 6.2, -0.95))
-			S.ball(mask, Vector3(1.4, 1.6, 0.6), Color(0.75, 0.52, 0.25), Vector3.ZERO)
-			S.ball(mask, Vector3(1.55, 0.7, 0.9), Color(0.42, 0.26, 0.12), Vector3(0, 0.78, 0.1))
-			for side in [-1.0, 1.0]:
-				S.ball(mask, Vector3(0.3, 0.2, 0.12), Color(1.0, 0.65, 0.05), Vector3(side * 0.3, 0.1, -0.3), 4.0)
-				S.rod(root, Vector3(side * 0.7, 7.1, 0.2), Vector3(side * 2.2, 8.9, 0.4), 0.17, Color(0.25, 0.16, 0.08), 0.04)
-				S.rod(root, Vector3(side * 1.5, 8.05, 0.3), Vector3(side * 1.4, 9.2, 0.1), 0.09, Color(0.25, 0.16, 0.08), 0.02)
-				var arm := S.pivot(root, Vector3(side * 1.1, 4.9, 0))
-				S.rod(arm, Vector3.ZERO, Vector3(side * 2.1, -0.9, -1.0), 0.28, cloak, 0.16)
-				for f in 3:
-					S.rod(arm, Vector3(side * 2.1, -0.9, -1.0), Vector3(side * (2.2 + f * 0.3), -1.9, -1.5 + f * 0.2), 0.09, Color(0.2, 0.12, 0.06), 0.01)
-				root.get_meta("arms").append(arm)
-			var lantern := S.ball(root, Vector3(0.9, 0.9, 0.6), Color(1.0, 0.45, 0.05), Vector3(0, 4.2, -1.35), 2.5)
-			var leaves := [Color(0.9, 0.4, 0.08), Color(0.8, 0.15, 0.08), Color(0.95, 0.72, 0.12)]
-			for i in 44:
-				var a := i * 2.4
-				var h := 0.4 + (i % 11) * 0.55
-				var r := 3.0 - h * 0.27 + (i % 3) * 0.35
-				var leaf := S.ball(root, Vector3(0.75, 0.08, 0.5), leaves[i % 3], Vector3(cos(a) * r, h, sin(a) * r))
-				leaf.rotation = Vector3(sin(i) * 0.7, a, cos(i) * 0.7)
-			weak = [mask, lantern]
+			weak = _autumn(root)
 		"dog":
-			var fur := Color(0.72, 0.48, 0.25)
-			var cream := Color(0.95, 0.86, 0.68)
-			S.ball(root, Vector3(4.4, 3.6, 6.4), fur, Vector3(0, 3.8, 1.0))
-			S.ball(root, Vector3(3.2, 2.6, 3.0), cream, Vector3(0, 3.2, -1.1))
-			S.ball(root, Vector3(3.5, 3.2, 3.2), fur, Vector3(0, 6.1, -2.9))
-			S.ball(root, Vector3(1.9, 1.4, 2.0), cream, Vector3(0, 5.4, -4.3))
-			S.ball(root, Vector3(0.75, 0.55, 0.55), BLACK, Vector3(0, 5.9, -5.25))
-			S.ball(root, Vector3(0.8, 0.22, 1.0), Color(0.95, 0.4, 0.45), Vector3(0, 4.7, -4.75))
-			_eyes(root, Vector3(0, 6.85, -4.25), 0.7, 0.65)
-			for side in [-1.0, 1.0]:
-				var ear := S.ball(root, Vector3(0.7, 2.4, 1.4), fur.darkened(0.35), Vector3(side * 1.9, 6.4, -2.6))
-				ear.rotation.z = side * 0.35
-				S.rod(root, Vector3(side * 0.95, 7.15, -4.35), Vector3(side * 0.35, 7.4, -4.4), 0.12, fur.darkened(0.6))
-			var paws := S.pivot(root)
-			for side in [-1.0, 1.0]:
-				for z in [-1.4, 3.2]:
-					S.rod(root, Vector3(side * 1.5, 3.4, z), Vector3(side * 1.8, 0.6, z), 0.75, fur, 0.55)
-					var paw := S.ball(paws if z < 0 else root, Vector3(1.5, 0.9, 1.9), cream, Vector3(side * 1.8, 0.45, z - 0.3))
-					for t in 3:
-						S.ball(paw.get_parent(), Vector3(0.4, 0.35, 0.4), cream.darkened(0.1), paw.position + Vector3((t - 1) * 0.45, -0.15, -0.85))
-			var collar := S.pivot(root, Vector3(0, 4.9, -2.4))
-			var band := S.cylinder(collar, 1.75, 0.55, Color(0.85, 0.1, 0.15), Vector3.ZERO)
-			band.rotation.x = 0.55
-			S.ball(collar, Vector3(0.9, 0.9, 0.35), Color(1.0, 0.82, 0.15), Vector3(0, -0.8, -1.65), 0.8)
-			S.rod(root, Vector3(0, 4.8, 3.9), Vector3(0, 7.2, 5.4), 0.5, fur, 0.15)
-			weak = [paws, collar]
+			weak = _dog(root)
 		"mower":
-			var red := Color(0.85, 0.12, 0.08)
-			var metal := Color(0.55, 0.58, 0.62)
-			S.box(root, Vector3(5.6, 1.4, 6.4), red, Vector3(0, 1.8, 0))
-			S.box(root, Vector3(5.9, 0.5, 6.7), metal.darkened(0.3), Vector3(0, 1.05, 0))
-			var engine := S.pivot(root, Vector3(0, 3.5, 0.3))
-			S.box(engine, Vector3(3.0, 1.9, 2.8), metal.darkened(0.45), Vector3.ZERO)
-			for i in 4:
-				S.box(engine, Vector3(3.3, 0.16, 3.1), metal, Vector3(0, -0.55 + i * 0.36, 0))
-			S.cylinder(engine, 1.2, 0.6, red.darkened(0.2), Vector3(0, 1.2, 0))
-			var cap := S.cylinder(root, 0.55, 0.6, Color(1.0, 0.8, 0.1), Vector3(1.9, 3.0, 1.9), 0.8)
-			for side in [-1.0, 1.0]:
-				for z in [-2.4, 2.4]:
-					var tyre := S.cylinder(root, 1.25, 0.8, BLACK, Vector3(side * 3.25, 1.25, z))
-					tyre.rotation.z = PI / 2
-					var hub := S.cylinder(root, 0.5, 0.85, metal, Vector3(side * 3.3, 1.25, z))
-					hub.rotation.z = PI / 2
-				S.rod(root, Vector3(side * 2.0, 2.4, 3.0), Vector3(side * 2.0, 8.0, 6.6), 0.22, metal)
-				S.ball(root, Vector3(1.1, 0.5, 0.3), Color(1.0, 0.95, 0.6), Vector3(side * 1.6, 2.1, -3.25), 2.5)
-				var brow := S.box(root, Vector3(1.4, 0.28, 0.25), BLACK, Vector3(side * 1.6, 2.55, -3.3))
-				brow.rotation.z = side * 0.35
-			S.rod(root, Vector3(-2.2, 8.0, 6.6), Vector3(2.2, 8.0, 6.6), 0.3, BLACK)
-			for i in 9:
-				S.rod(root, Vector3(-2.4 + i * 0.6, 1.4, -3.2), Vector3(-2.4 + i * 0.6, 0.35, -3.6), 0.22, WHITE, 0.01)
-			weak = [engine, cap]
+			weak = _mower(root)
 	root.set_meta("weak", weak)
 	return root
+
+
+## Long arms ending in claws, for the two spirits.
+static func _spirit_arm(root: Node3D, key: String, finish: String, side: float, at: Vector3, color: Color, claw: Color, thick: float) -> void:
+	var arm := _joint(root, root, "arms", at)
+	Sculpt.part(arm, "%s_arm_%d" % [key, side], finish, Vector3.ZERO, func(m) -> void:
+		var elbow := Vector3(side * 1.5, -0.9, -0.2)
+		var hand := Vector3(side * 2.1, -0.9, -1.6)
+		m.body([Vector3(-side * 0.3, 0.1, 0), Vector3(side * 0.7, -0.25, 0), elbow, hand.lerp(elbow, 0.4), hand],
+				[Vector2(thick, thick) * 1.3, Vector2(thick, thick) * 1.1, Vector2(thick, thick) * 0.8, Vector2(thick, thick) * 0.85, Vector2(thick, thick) * 0.55], color, NONE, 0, 12)
+		for f in 4:
+			var base := hand + Vector3(side * (f - 1.5) * 0.2, 0.02, -0.1)
+			m.tube([base, base + Vector3(side * (f - 1.5) * 0.12, 0.12, -0.45), base + Vector3(side * (f - 1.5) * 0.14, -0.2, -0.95)], thick * 0.36, 0.01, claw, 7))
+
+
+static func _winter(root: Node3D) -> Array:
+	var ice := Color(0.55, 0.76, 0.95)
+	var frost := Color(0.88, 0.95, 1.0)
+	Sculpt.part(root, "winter_gown", "ice", Vector3.ZERO, func(m) -> void:
+		m.paint = func(at: Vector3, tint: Color) -> Color:
+			return tint.lerp(frost, clampf((1.9 - at.y) * 0.6, 0.0, 1.0)).darkened(0.25 * pow(absf(sin(atan2(at.z, at.x) * 7.0)), 4.0))
+		m.body([Vector3(0, 0.3, 0), Vector3(0, 0.7, 0), Vector3(0, 2.4, 0), Vector3(0, 4.2, 0), Vector3(0, 5.2, 0), Vector3(0, 6.1, 0), Vector3(0, 6.6, 0)],
+				[Vector2(2.3, 2.3), Vector2(2.6, 2.5), Vector2(1.7, 1.6), Vector2(0.85, 0.75), Vector2(1.25, 0.95), Vector2(0.95, 0.7), Vector2(0.3, 0.3)], ice, NONE, 0, 56, Vector3.BACK)
+		m.paint = Callable()
+		for i in 22:
+			# Icicles hanging from the hem, and a jagged collar.
+			var a := TAU * i / 22.0
+			var rim := Vector3(cos(a) * 2.45, 0.75, sin(a) * 2.35)
+			m.tube([rim, rim + Vector3(cos(a) * 0.15, -0.5 - (i * 7 % 5) * 0.09, sin(a) * 0.15)], 0.17, 0.01, frost, 5)
+			if i % 2 == 0 and sin(a) > -0.6:
+				var neck := Vector3(cos(a) * 0.85, 6.1, sin(a) * 0.65)
+				m.tube([neck, neck + Vector3(cos(a) * 0.9, 1.0 + (i % 3) * 0.25, sin(a) * 0.7)], 0.17, 0.01, frost, 5))
+	var head := _joint(root, root, "heads", Vector3(0, 6.6, -0.05))
+	Sculpt.part(head, "winter_head", "ice", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, -0.15, 0), Vector3(0, 0.15, -0.12), Vector3(0, 0.75, -0.05), Vector3(0, 1.3, 0.05), Vector3(0, 1.55, 0.1)],
+				[Vector2(0.3, 0.3), Vector2(0.45, 0.5), Vector2(0.72, 0.75), Vector2(0.55, 0.6), Vector2(0.1, 0.1)], frost, NONE, 0, 20, Vector3.BACK)
+		m.tube([Vector3(0, 0.75, -0.75), Vector3(0, 0.5, -0.95), Vector3(0, 0.45, -0.85)], 0.09, 0.04, frost, 7)
+		for i in 15:
+			# Hair of long icicles sweeping back.
+			var x := (i - 7) / 7.0
+			var top := Vector3(x * 0.6, 1.25 - absf(x) * 0.5, 0.25)
+			m.tube([top, top + Vector3(x * 0.5, -0.2, 0.7), top + Vector3(x * 0.9, -1.7 - (i % 3) * 0.3, 1.0)], 0.2, 0.01, ice.lightened(0.25), 5))
+	for side in [-1.0, 1.0]:
+		var eye := S.ball(head, Vector3(0.34, 0.13, 0.16), Color(0.2, 0.8, 1.0), Vector3(side * 0.32, 0.8, -0.68), 3.0)
+		eye.rotation.z = side * 0.4
+		_spirit_arm(root, "winter", "ice", side, Vector3(side * 1.0, 5.7, -0.05), ice, frost, 0.3)
+	var crown := S.pivot(head, Vector3(0, 1.25, 0))
+	Sculpt.part(crown, "winter_crown", "ice", Vector3.ZERO, func(m) -> void:
+		for i in 9:
+			var a := TAU * i / 9.0
+			var at := Vector3(cos(a) * 0.62, 0, sin(a) * 0.62)
+			m.tube([at, at + Vector3(cos(a) * 0.45, 1.0 + (i % 3) * 0.35, sin(a) * 0.45)], 0.19, 0.01, Color(0.45, 0.8, 1.0), 5))
+	var heart := S.ball(root, Vector3(0.75, 1.0, 0.5), Color(0.2, 0.6, 1.0), Vector3(0, 5.2, -0.95), 2.0)
+	var ring := S.pivot(root, Vector3(0, 3.2, 0))
+	root.set_meta("orbit", [ring])
+	Sculpt.part(ring, "winter_shards", "ice", Vector3.ZERO, func(m) -> void:
+		for i in 11:
+			var a := TAU * i / 11.0
+			var at := Vector3(cos(a) * 3.6, sin(a * 3.0) * 0.9, sin(a) * 3.6)
+			var long := Vector3(0.25 * cos(i), 0.55 + (i % 3) * 0.2, 0.25 * sin(i))
+			m.body([at - long, at, at + long], [Vector2(0.01, 0.01), Vector2(0.24, 0.2), Vector2(0.01, 0.01)], frost, NONE, 0, 6, Vector3.BACK, 2))
+	return [crown, heart]
+
+
+static func _autumn(root: Node3D) -> Array:
+	var cloak := Color(0.24, 0.11, 0.07)
+	var bark := Color(0.22, 0.14, 0.08)
+	var leaves := [Color(0.82, 0.33, 0.06), Color(0.68, 0.12, 0.06), Color(0.88, 0.6, 0.1), Color(0.5, 0.2, 0.07)]
+	Sculpt.part(root, "autumn_cloak", "bark", Vector3.ZERO, func(m) -> void:
+		m.paint = func(at: Vector3, tint: Color) -> Color:
+			return tint.darkened(0.4 * pow(absf(sin(atan2(at.z, at.x) * 5.0 + at.y * 0.6)), 3.0))
+		m.body([Vector3(0, 0.5, 0), Vector3(0, 1.0, 0), Vector3(0, 3.2, 0), Vector3(0, 5.0, 0), Vector3(0, 5.7, 0)],
+				[Vector2(1.9, 1.9), Vector2(2.1, 2.0), Vector2(1.5, 1.3), Vector2(1.15, 0.85), Vector2(0.5, 0.5)], cloak, NONE, 0, 40, Vector3.BACK))
+	Sculpt.part(root, "autumn_leaves", "petal", Vector3.ZERO, func(m) -> void:
+		# Shingled rows of fallen leaves make up the cloak.
+		for row in 9:
+			var y := 0.9 + row * 0.53
+			var r := lerpf(2.1, 1.0, row / 8.0)
+			for i in 20 - row:
+				var a := TAU * (i + (row % 2) * 0.5) / (20 - row)
+				var turn := Basis(Vector3.UP, PI / 2.0 - a) * Basis(Vector3.RIGHT, 2.55 - ((i * 5 + row) % 4) * 0.13)
+				m.blade(Transform3D(turn, Vector3(cos(a) * r, y + 0.3, sin(a) * r * 0.92)), 1.15, 0.7, -0.5, 0.5, 0.25, leaves[(i * 3 + row) % 4].darkened(0.35), leaves[(i * 3 + row) % 4], 4))
+	var head := _joint(root, root, "heads", Vector3(0, 5.7, 0))
+	Sculpt.part(head, "autumn_hood", "bark", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, -0.5, 0.1), Vector3(0, 0.1, 0.15), Vector3(0, 0.9, 0.15), Vector3(0, 1.6, 0.35), Vector3(0, 1.9, 0.7)],
+				[Vector2(0.9, 0.75), Vector2(1.05, 0.95), Vector2(0.95, 0.95), Vector2(0.5, 0.55), Vector2(0.05, 0.05)], cloak.darkened(0.25), NONE, 0, 22, Vector3.BACK)
+		for side in [-1.0, 1.0]:
+			# Branching antlers.
+			var main := [Vector3(side * 0.5, 1.2, 0.2), Vector3(side * 1.1, 2.0, 0.3), Vector3(side * 1.5, 2.9, 0.1), Vector3(side * 2.2, 3.7, 0.3)]
+			m.tube(main, 0.17, 0.03, bark, 9)
+			m.tube([main[1], Vector3(side * 1.9, 2.2, 0.0), Vector3(side * 2.4, 2.7, -0.2)], 0.1, 0.02, bark, 7)
+			m.tube([main[2], Vector3(side * 1.3, 3.5, -0.1), Vector3(side * 1.1, 4.0, -0.2)], 0.09, 0.02, bark, 7)
+			m.tube([main[1], Vector3(side * 0.8, 2.6, 0.1), Vector3(side * 0.7, 3.1, 0.0)], 0.08, 0.015, bark, 7))
+	var mask := S.pivot(head, Vector3(0, 0.55, -0.78))
+	Sculpt.part(mask, "autumn_mask", "bark", Vector3.ZERO, func(m) -> void:
+		# An acorn face: smooth nut below, scaly cap above.
+		m.body([Vector3(0, -0.95, -0.05), Vector3(0, -0.6, 0), Vector3(0, 0.1, 0), Vector3(0, 0.5, 0)],
+				[Vector2(0.03, 0.03), Vector2(0.42, 0.24), Vector2(0.68, 0.34), Vector2(0.6, 0.3)], Color(0.66, 0.42, 0.18), NONE, 0, 20, Vector3.BACK)
+		m.body([Vector3(0, 0.3, 0), Vector3(0, 0.42, 0), Vector3(0, 0.75, 0.02), Vector3(0, 0.95, 0.05), Vector3(0, 1.2, 0.05)],
+				[Vector2(0.72, 0.4), Vector2(0.78, 0.45), Vector2(0.55, 0.36), Vector2(0.1, 0.1), Vector2(0.06, 0.06)], Color(0.34, 0.2, 0.09), NONE, 5, 20, Vector3.BACK)
+		for i in 5:
+			m.tube([Vector3((i - 2) * 0.13, -0.38, -0.27), Vector3((i - 2) * 0.13, -0.5, -0.3)], 0.06, 0.01, BLACK, 5))
+	for side in [-1.0, 1.0]:
+		var eye := S.ball(mask, Vector3(0.3, 0.2, 0.14), Color(1.0, 0.55, 0.05), Vector3(side * 0.27, 0.02, -0.31), 4.0)
+		eye.rotation.z = side * 0.45
+		_spirit_arm(root, "autumn", "bark", side, Vector3(side * 0.95, 4.9, 0), bark, bark.lightened(0.1), 0.22)
+	var lantern := S.pivot(root, Vector3(0, 3.9, -1.5))
+	S.ball(lantern, Vector3(0.7, 0.75, 0.6), Color(1.0, 0.45, 0.05), Vector3.ZERO, 2.5)
+	Sculpt.part(lantern, "autumn_lantern", "bark", Vector3.ZERO, func(m) -> void:
+		for i in 6:
+			var a := TAU * i / 6.0
+			m.tube([Vector3(0, 0.5, 0), Vector3(cos(a) * 0.43, 0.1, sin(a) * 0.38), Vector3(cos(a) * 0.38, -0.25, sin(a) * 0.33), Vector3(0, -0.48, 0)], 0.045, 0.045, bark, 6))
+	var ring := S.pivot(root, Vector3(0, 2.2, 0))
+	root.set_meta("orbit", [ring])
+	Sculpt.part(ring, "autumn_ring", "petal", Vector3.ZERO, func(m) -> void:
+		for i in 26:
+			var a := i * 2.4
+			var r := 2.9 + (i % 4) * 0.3
+			var turn := Basis.from_euler(Vector3(i * 1.3, a, i * 0.7))
+			m.blade(Transform3D(turn, Vector3(cos(a) * r, sin(i * 1.7) * 1.9, sin(a) * r)), 0.8, 0.5, 0.6, 0.5, 0.3, leaves[i % 4].darkened(0.2), leaves[i % 4], 4))
+	return [mask, lantern]
+
+
+static func _dog(root: Node3D) -> Array:
+	var fur := Color(0.6, 0.37, 0.17)
+	var cream := Color(0.9, 0.8, 0.62)
+	Sculpt.part(root, "dog_body", "fur", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, 4.2, -2.3), Vector3(0, 4.0, -1.5), Vector3(0, 3.9, 0.0), Vector3(0, 4.05, 1.8), Vector3(0, 4.1, 3.2), Vector3(0, 4.1, 3.9)],
+				[Vector2(1.1, 1.3), Vector2(1.75, 1.85), Vector2(1.6, 1.6), Vector2(1.45, 1.35), Vector2(1.45, 1.4), Vector2(0.5, 0.6)], fur, cream, 0, 24)
+		m.fuzz(Vector3(0, 3.9, 0.6), Vector3(3.3, 3.3, 6.2), fur.lightened(0.08), 420, 0.5, 0.07)
+		m.fuzz(Vector3(0, 3.5, -1.9), Vector3(2.4, 2.6, 1.8), cream, 130, 0.5, 0.07))
+	var head := _joint(root, root, "heads", Vector3(0, 5.2, -2.3))
+	Sculpt.part(head, "dog_head", "fur", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, -0.7, 0.5), Vector3(0, 0.3, -0.1), Vector3(0, 1.1, -0.6)], [Vector2(1.2, 1.25), Vector2(1.15, 1.15), Vector2(0.9, 0.9)], fur, cream, 0, 20, Vector3.BACK)
+		m.paint = func(at: Vector3, tint: Color) -> Color:
+			return cream if absf(at.x) < 0.24 + maxf(0.0, -at.z - 1.6) * 0.5 or at.y < 0.5 and at.z < -1.3 else tint
+		m.egg(Vector3(0, 1.05, -0.75), Vector3(2.9, 2.5, 2.7), fur, NONE, 0, 0.0, 0.0, 48, 5)
+		m.body([Vector3(0, 0.85, -1.4), Vector3(0, 0.7, -2.1), Vector3(0, 0.62, -2.9), Vector3(0, 0.6, -3.1)], [Vector2(0.95, 0.75), Vector2(0.78, 0.58), Vector2(0.62, 0.46), Vector2(0.2, 0.2)], fur, cream, 0, 20)
+		m.paint = Callable()
+		m.fuzz(Vector3(0, 1.05, -0.6), Vector3(2.9, 2.5, 2.6), fur.lightened(0.08), 170, 0.34, 0.055)
+		for side in [-1.0, 1.0]:
+			m.body([Vector3(side * 1.0, 1.95, -0.6), Vector3(side * 1.5, 1.9, -0.6), Vector3(side * 1.8, 1.0, -0.75), Vector3(side * 1.7, 0.0, -0.9), Vector3(side * 1.65, -0.3, -0.95)],
+					[Vector2(0.3, 0.3), Vector2(0.62, 0.22), Vector2(0.72, 0.2), Vector2(0.5, 0.16), Vector2(0.05, 0.05)], fur.darkened(0.45), NONE, 0, 14, Vector3.RIGHT)
+			m.tube([Vector3(side * 0.95, 1.95, -1.65), Vector3(side * 0.62, 2.02, -1.85), Vector3(side * 0.3, 1.85, -1.95)], 0.12, 0.06, fur.darkened(0.55), 8))
+	S.dress(S.ball(head, Vector3(0.62, 0.44, 0.42), Color(0.07, 0.05, 0.05), Vector3(0, 0.92, -3.02)), "eye")
+	_eyes(head, Vector3(0, 1.5, -1.72), 0.58, Vector3(0.44, 0.46, 0.36), Color(0.28, 0.14, 0.05))
+	var jaw := S.pivot(head, Vector3(0, 0.35, -1.5))
+	root.set_meta("jaw", [jaw])
+	Sculpt.part(jaw, "dog_jaw", "chitin", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, 0, 0.2), Vector3(0, -0.05, -0.5), Vector3(0, 0, -1.2), Vector3(0, 0.05, -1.3)], [Vector2(0.65, 0.3), Vector2(0.55, 0.24), Vector2(0.38, 0.18), Vector2(0.1, 0.08)], cream.darkened(0.1), NONE, 0, 16)
+		m.body([Vector3(0, 0.2, 0), Vector3(0, 0.24, -0.8), Vector3(0, 0.12, -1.35), Vector3(0, -0.2, -1.5)], [Vector2(0.34, 0.07), Vector2(0.34, 0.08), Vector2(0.28, 0.07), Vector2(0.12, 0.05)], Color(0.85, 0.32, 0.38), NONE, 0, 12)
+		for side in [-1.0, 1.0]:
+			m.tube([Vector3(side * 0.34, 0.12, -1.0), Vector3(side * 0.34, 0.42, -1.02)], 0.08, 0.01, WHITE, 7))
+	var paws := S.pivot(root)
+	var carried := []
+	for side in [-1.0, 1.0]:
+		for z in [-1.5, 3.0]:
+			var front: bool = z < 0.0
+			var leg := _joint(root, root, "legs", Vector3(side * 1.1, 3.6, z))
+			var foot := Vector3(side * 0.25, -3.15, -0.25)
+			Sculpt.part(leg, "dog_leg_%d_%d" % [side, int(front)], "fur", Vector3.ZERO, func(m) -> void:
+				var bend := -0.1 if front else 0.55
+				m.body([Vector3(0, 0.5, 0), Vector3(side * 0.15, -0.6, -0.1 if front else -0.35), Vector3(side * 0.22, -1.8, bend), Vector3(side * 0.25, -2.7, bend * 0.6), foot + Vector3(0, 0.15, 0.1)],
+						[Vector2(0.75, 0.95), Vector2(0.72, 0.85), Vector2(0.45, 0.48), Vector2(0.36, 0.38), Vector2(0.42, 0.45)], fur, NONE, 0, 16, Vector3.BACK)
+				m.fuzz(Vector3(side * 0.12, -0.7, 0), Vector3(1.4, 2.4, 1.6), fur.lightened(0.08), 70, 0.35, 0.055))
+			var paw := Sculpt.part(paws if front else leg, "dog_paw", "fur", Vector3.ZERO if front else foot, func(m) -> void:
+				m.rock(Vector3(1.25, 0.75, 1.5), cream, _dice(2), 0.1, Vector3(0, -0.02, -0.25))
+				for t in 4:
+					var x := (t - 1.5) * 0.3
+					m.egg(Vector3(x, -0.1, -1.0 + absf(x) * 0.25), Vector3(0.36, 0.5, 0.6), cream.lightened(0.05))
+					m.tube([Vector3(x, -0.15, -1.22 + absf(x) * 0.25), Vector3(x, -0.3, -1.45 + absf(x) * 0.25)], 0.07, 0.015, BLACK, 6))
+			if front:
+				carried.append([paw, leg, foot])
+	root.set_meta("paws", carried)
+	var collar := S.pivot(root, Vector3(0, 4.85, -2.15))
+	var band := Sculpt.part(collar, "dog_collar", "cloth", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, -0.26, 0), Vector3(0, -0.24, 0), Vector3(0, 0.24, 0), Vector3(0, 0.26, 0)], [Vector2(1.2, 1.2), Vector2(1.45, 1.5), Vector2(1.45, 1.5), Vector2(1.2, 1.2)], Color(0.7, 0.07, 0.09), NONE, 0, 26, Vector3.BACK))
+	band.rotation.x = 0.55
+	S.ball(collar, Vector3(0.9, 0.9, 0.2), Color(1.0, 0.75, 0.15), Vector3(0, -1.25, -1.45), 0.8)
+	var tail := _joint(root, root, "tails", Vector3(0, 4.7, 3.6))
+	Sculpt.part(tail, "dog_tail", "fur", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, -0.2, -0.3), Vector3(0, 0.6, 0.7), Vector3(0, 1.8, 1.2), Vector3(0, 2.8, 0.9), Vector3(0, 3.1, 0.6)], [Vector2(0.4, 0.4), Vector2(0.42, 0.42), Vector2(0.45, 0.45), Vector2(0.28, 0.28), Vector2(0.03, 0.03)], fur, NONE, 0, 12)
+		m.fuzz(Vector3(0, 1.5, 0.95), Vector3(0.9, 3.0, 1.1), cream, 80, 0.45, 0.06))
+	return [paws, collar]
+
+
+static func _mower(root: Node3D) -> Array:
+	var red := Color(0.72, 0.07, 0.05)
+	var metal := Color(0.5, 0.52, 0.55)
+	var dice := _dice(9)
+	Sculpt.part(root, "mower_deck", "paint", Vector3.ZERO, func(m) -> void:
+		m.rock(Vector3(5.8, 1.7, 6.6), red, dice, 0.0, Vector3(0, 1.85, 0))
+		m.rock(Vector3(4.2, 0.9, 4.4), red.darkened(0.15), dice, 0.0, Vector3(0, 2.75, 0.3))
+		m.rock(Vector3(1.7, 0.9, 1.6), red.darkened(0.3), dice, 0.05, Vector3(3.1, 1.9, 0.4)))
+	Sculpt.part(root, "mower_frame", "metal", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, 0.75, 0), Vector3(0, 0.8, 0), Vector3(0, 1.2, 0), Vector3(0, 1.25, 0)], [Vector2(2.6, 2.8), Vector2(3.0, 3.35), Vector2(3.0, 3.35), Vector2(2.6, 2.8)], metal.darkened(0.45), NONE, 0, 32, Vector3.BACK)
+		for side in [-1.0, 1.0]:
+			m.tube([Vector3(side * 2.0, 2.3, 2.9), Vector3(side * 2.05, 4.6, 4.2), Vector3(side * 2.0, 7.4, 6.0), Vector3(side * 1.9, 8.0, 6.6)], 0.2, 0.2, metal, 10)
+		m.tube([Vector3(-2.0, 5.6, 4.85), Vector3(2.0, 5.6, 4.85)], 0.14, 0.14, metal, 9)
+		# Exhaust pipe.
+		m.tube([Vector3(-1.2, 3.4, 1.0), Vector3(-1.9, 3.7, 1.1), Vector3(-2.1, 4.8, 1.2)], 0.24, 0.28, metal.darkened(0.5), 12)
+		for i in 11:
+			# Teeth, uneven and a bit chipped.
+			var x := -2.3 + i * 0.46
+			var at := Vector3(x, 1.35, -3.1 + absf(x) * 0.08)
+			m.tube([at, at + Vector3(0.0, -0.5, -0.28), at + Vector3(0.04, -1.0 + (i * 5 % 3) * 0.14, -0.2)], 0.2, 0.015, Color(0.86, 0.84, 0.78), 7))
+	Sculpt.part(root, "mower_grip", "rubber", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(-2.3, 8.0, 6.6), Vector3(0, 8.0, 6.6), Vector3(2.3, 8.0, 6.6)], [Vector2(0.27, 0.27), Vector2(0.3, 0.3), Vector2(0.27, 0.27)], BLACK, NONE, 12, 12))
+	var blade := S.pivot(root, Vector3(0, 0.55, 0))
+	root.set_meta("spin", [blade])
+	Sculpt.part(blade, "mower_blade", "metal", Vector3.ZERO, func(m) -> void:
+		for i in 3:
+			m.blade(Transform3D(Basis(Vector3.UP, TAU * i / 3.0) * Basis(Vector3.RIGHT, 1.57), Vector3.ZERO), 2.7, 0.8, 0.06, 0.6, 0.25, metal, metal.lightened(0.3), 4))
+	var engine := S.pivot(root, Vector3(0, 3.9, 0.3))
+	Sculpt.part(engine, "mower_engine", "metal", Vector3.ZERO, func(m) -> void:
+		m.rock(Vector3(2.7, 2.2, 2.5), metal.darkened(0.55), dice, 0.03)
+		for i in 6:
+			m.rock(Vector3(3.2, 0.13, 3.0), metal, dice, 0.0, Vector3(0, -0.75 + i * 0.28, 0)))
+	Sculpt.part(engine, "mower_cap", "paint", Vector3.ZERO, func(m) -> void:
+		m.body([Vector3(0, 0.95, 0), Vector3(0, 1.0, 0), Vector3(0, 1.4, 0), Vector3(0, 1.6, 0), Vector3(0, 1.62, 0)], [Vector2(1.2, 1.2), Vector2(1.3, 1.3), Vector2(1.2, 1.2), Vector2(0.7, 0.7), Vector2(0.02, 0.02)], red.darkened(0.1), NONE, 0, 28, Vector3.BACK))
+	var cap := S.pivot(root, Vector3(1.75, 3.35, 2.0))
+	S.cylinder(cap, 0.5, 0.45, Color(1.0, 0.72, 0.1), Vector3.ZERO, 0.8)
+	var wheels := []
+	for side in [-1.0, 1.0]:
+		for z in [-2.4, 2.4]:
+			var wheel := S.pivot(root, Vector3(side * 3.2, 1.25, z))
+			wheels.append(wheel)
+			Sculpt.part(wheel, "mower_tyre", "rubber", Vector3.ZERO, func(m) -> void:
+				m.body([Vector3(-0.45, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0), Vector3(0.4, 0, 0), Vector3(0.45, 0, 0)], [Vector2(0.7, 0.7), Vector2(1.1, 1.1), Vector2(1.2, 1.2), Vector2(1.1, 1.1), Vector2(0.7, 0.7)], BLACK, NONE, 0, 28)
+				for i in 18:
+					var a := TAU * i / 18.0
+					m.rock(Vector3(0.8, 0.2, 0.2), BLACK.lightened(0.05), dice, 0.0, Vector3(0, cos(a) * 1.19, sin(a) * 1.19)))
+			Sculpt.part(wheel, "mower_hub", "metal", Vector3.ZERO, func(m) -> void:
+				m.body([Vector3(-0.52, 0, 0), Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(0.52, 0, 0)], [Vector2(0.3, 0.3), Vector2(0.62, 0.62), Vector2(0.62, 0.62), Vector2(0.3, 0.3)], metal, NONE, 0, 20)
+				for way in [-1.0, 1.0]:
+					for i in 5:
+						var a := TAU * i / 5.0
+						m.rock(Vector3(0.12, 0.16, 0.16), metal.darkened(0.5), dice, 0.0, Vector3(way * 0.54, cos(a) * 0.38, sin(a) * 0.38)))
+		var eye := S.ball(root, Vector3(1.25, 0.6, 0.4), Color(1.0, 0.9, 0.5), Vector3(side * 1.55, 2.2, -3.15), 2.5)
+		eye.rotation.z = side * 0.28
+		Sculpt.part(root, "mower_brow_%d" % side, "paint", Vector3.ZERO, func(m) -> void:
+			m.body([Vector3(side * 0.7, 2.25, -3.3), Vector3(side * 1.5, 2.62, -3.42), Vector3(side * 2.4, 2.85, -3.1)], [Vector2(0.12, 0.14), Vector2(0.28, 0.2), Vector2(0.1, 0.1)], red.darkened(0.55), NONE, 0, 10))
+	root.set_meta("wheels", wheels)
+	return [engine, cap]

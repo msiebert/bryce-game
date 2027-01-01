@@ -1,6 +1,8 @@
 extends RefCounted
 ## Small helpers so every menu and HUD looks the same.
 
+const HUD_FONT = preload("res://fonts/hud.tres")  # slanted, for headings and the HUD
+const TITLE_FONT = preload("res://fonts/title.tres")
 const INK := Color(0.08, 0.1, 0.14)
 const PANEL := Color(0.09, 0.12, 0.16, 0.86)
 const ACCENT := Color(1.0, 0.83, 0.25)
@@ -31,6 +33,8 @@ static func label(parent: Node, text: String, size := 20, color := Color.WHITE, 
 	l.text = text
 	l.horizontal_alignment = align
 	l.add_theme_font_size_override("font_size", size)
+	if size >= 18 or outline > 0:
+		l.add_theme_font_override("font", HUD_FONT)
 	l.add_theme_color_override("font_color", color)
 	if outline > 0:
 		l.add_theme_constant_override("outline_size", outline)

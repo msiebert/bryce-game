@@ -275,7 +275,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				var bee := S.ball(z, Vector3(0.35, 0.3, 0.45), Color(1.0, 0.75, 0.05), Vector3.ZERO, 0.8)
 				var r: float = randf_range(2.0, ability.radius * 0.8)
 				var phase := i * TAU / 18.0
-				var t := bee.create_tween().set_loops()
+				var t := bee.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_loops()
 				t.tween_method(func(a: float) -> void:
 					bee.position = Vector3(cos(a + phase) * r, 1.5 + sin(a * 3.0 + phase), sin(a + phase) * r), 0.0, TAU, 1.8)
 			var heal_tick := _heal_tick(p, ability.heal)
@@ -336,7 +336,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				return false
 			var to: Vector3 = flat(p.position) + p.forward() * 1.8
 			_thread(world, chest, ally.position + Vector3(0, 1, 0))
-			ally.create_tween().tween_property(ally, "position", to, 0.25)
+			ally.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(ally, "position", to, 0.25)
 			ally.invulnerable = maxf(ally.invulnerable, 0.8)
 			p.score.assists += 1
 			sfx.play("dodge", 1.4)
@@ -360,7 +360,9 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			z.on_tick = func(area: Node) -> void:
 				for e in enemies_within(p, area.position, area.radius):
 					e.slow(0.6)
-					if not e.is_boss:
+					if e.is_boss:
+						e.root(0.5)
+					else:
 						e.stun(0.5)
 		"eagle":
 			var boss = p.game.boss
@@ -389,7 +391,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 				who.invulnerable = maxf(who.invulnerable, 0.9)
 				var start: Vector3 = who.position
 				var end: Vector3 = to + (Vector3(1.4, 0, 0) if who == ally else Vector3.ZERO)
-				who.create_tween().tween_method(func(t: float) -> void:
+				who.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_method(func(t: float) -> void:
 					who.position = start.lerp(end, t) + Vector3(0, sin(t * PI) * 4.0, 0), 0.0, 1.0, 0.7)
 			p.score.assists += 1
 			sfx.play("dodge", 1.2)
@@ -446,7 +448,7 @@ static func _thread(world: Node, from: Vector3, to: Vector3) -> void:
 	if from.distance_to(to) < 0.1:
 		return
 	var line := S.rod(world, from, to, 0.08, Color.WHITE)
-	line.create_tween().tween_interval(0.3).finished.connect(line.queue_free)
+	line.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_interval(0.3).finished.connect(line.queue_free)
 
 
 static func _guard(p, ability: Dictionary, combo: String) -> void:
@@ -489,7 +491,7 @@ static func _bulwark(p, ability: Dictionary, combo: String) -> void:
 
 static func _fling(p, ability: Dictionary, combo: String) -> void:
 	var world: Node = p.get_parent()
-	var held: Node3D = p.held_enemy
+	var held = p.held_enemy  # untyped: it may be gone already
 	var holding: bool = is_instance_valid(held) and held.alive() and not held.is_boss
 	var best: Node3D = null
 	for e in p.game.targets():
@@ -507,7 +509,7 @@ static func _fling(p, ability: Dictionary, combo: String) -> void:
 	if holding:
 		held.stun(0.6)
 		var start: Vector3 = held.position
-		var tween := held.create_tween()
+		var tween: Tween = held.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		tween.tween_method(func(t: float) -> void:
 			held.position = start.lerp(to, t) + Vector3(0, sin(t * PI) * 2.5, 0), 0.0, 1.0, 0.35)
 		tween.tween_callback(func() -> void:
@@ -555,7 +557,8 @@ static func counter(p, attacker: Node) -> void:
 
 
 static func flurry_hit(p) -> void:
-	var target: Node3D = p.flurry_target
+	# Untyped: the target may have died and been removed since the last slash.
+	var target = p.flurry_target
 	if not is_instance_valid(target) or not target.alive():
 		target = aim_enemy(p, p.ability_list[3].reach)
 		p.flurry_target = target
@@ -599,7 +602,7 @@ static func dash_step(p, delta: float) -> void:
 			e.push(d.dir * 28.0)
 		elif d.kind in ["roll", "stampede"]:
 			e.push(flat(e.position - p.position).normalized() * 16.0)
-		if d.kind == "rush" and d.combo != "pierce":
+		if (d.kind == "rush" and d.combo != "pierce") or (e.is_boss and d.kind in ["charge", "roll"]):
 			p.dash_data = {}
 			return
 

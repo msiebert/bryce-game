@@ -104,6 +104,7 @@ The three above appear in every match. Each boss also brings its own minions:
 ## Combat mechanics
 
 - **Breakable weak points:** combos can crack a boss's shell or legs.
+- **Jump:** every bug can jump (A, or Space). Rocks, twigs, border stones, the hose and the sandbox edge are solid: hop over them or go round. Pots, stems and mushrooms are too tall to jump. A bug in the air is missed by attacks that hit the ground.
 - **Dodge:** every bug has a dodge roll. Nimble bugs like the Praying Mantis get fancier dodges (longer, briefly invulnerable, or with a counter). Heavy bugs like the Goliath Beetle get a short shoulder-shift.
 - **Team combos:** different roles hit the same target in sequence, such as a Mantis strike, a tank shield, then a Firefly stun. The team gets a damage bonus and an on-screen callout.
 
@@ -246,9 +247,9 @@ Every ability has a limit, so nothing jumps across the whole map and play stays 
 
 | Bug | First move | Second move | Ultimate |
 |---|---|---|---|
-| Rhino Beetle | Horn Charge: dash 8 | Shell Guard: radius 2 | Stampede: dash 20 |
+| Rhino Beetle | Horn Charge: dash 11 | Shell Guard: radius 2 | Stampede: dash 20 |
 | Goliath Beetle | Ground Pound: radius 4 | Bulwark: width 5 | Titan Stance: radius 15 |
-| Roly-Poly | Roll Over: dash 7 | Curl Up: radius 2 | Fortress Ball: dash 25 |
+| Roly-Poly | Roll Over: dash 10 | Curl Up: radius 2 | Fortress Ball: dash 25 |
 | Stag Beetle | Pincer Grab: reach 3 | Fling: reach 12 | Titan Throw: reach 18, radius 4 |
 | Praying Mantis | Scythe Slash: reach 3 | Poised Strike: reach 3 | Thousand Cuts: reach 5 |
 | Hornet | Sting Rush: dash 10 | Frenzy: self only | War Buzz: self only |
@@ -327,19 +328,25 @@ Choices made while building, where the notes above left something open. Any of t
 
 **Basics**
 
-- Working title: **Bug Backyard**.
-- The gathering phase is 6 minutes by default (5 to 7 on the title screen).
+- Title: **Booker's Bug Bash**.
+- The gathering phase is 6 minutes by default. The title screen offers 1, 5, 6 or 7.
+- The title screen also offers Easy, Medium and Hard. Medium is the default.
 - Two players can pick the same bug.
 - Controls are listed in the [README](README.md).
 - Shared moves: **Pebble Toss** (ranged hit), **Second Wind** (self heal), **Quick Legs** (speed burst).
 - Each bug's ultimate is locked.
+- Ultimates have no cooldown. They need a full charge bar, filled by dealing damage (1,800 from empty), healing (700) or tanking hits (600), plus a slow trickle (150 seconds). The charge carries into the boss fight.
+- Every ultimate has its own animation themed on the bug.
 
 **Numbers**
 
 - Health is 60 + 20 x the health rating. Speed is 3.8 + 0.42 x the speed rating.
 - Levels go to 8. Each adds 7% power and health and shortens cooldowns by 3%.
 - Nearby teammates share 70% of experience, so healers keep up.
-- Boss health is rating x 520 x (0.4 + 0.6 x players).
+- Boss health is rating x 630. Each extra player adds 90% of that health, 5% more damage and 8% shorter waits between attacks. For each level the team gained, on average, boss health also rises 8% and damage 4%.
+- Tanks take 30% less damage from bosses, and a boss hit gives a 0.6 second breather.
+- The tank dodge is a shove that knocks small enemies aside. Horn Charge and Roll Over stop against a boss.
+- Bosses swat anyone who stays close, on top of their special attacks.
 
 **Gathering phase (City Trial inspired)**
 

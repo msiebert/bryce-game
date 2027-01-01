@@ -24,7 +24,7 @@ const BUGS := {
 	"rhino": {"name": "Rhino Beetle", "role": "tank", "health": 10.0, "speed": 2.0, "damage": 5.0, "help": 0.0,
 		"basic": "Headbutt", "reach": 2.6, "line_when": "ult", "lines": ["Out of my way!", "Horns first!", "Make way, make way!"],
 		"abilities": [
-			{"name": "Horn Charge", "kind": "charge", "cd": 7.0, "dash": 8.0, "dmg": 35.0, "desc": "Charge horn-first and drag enemies along."},
+			{"name": "Horn Charge", "kind": "charge", "cd": 7.0, "dash": 11.0, "dmg": 35.0, "desc": "Charge horn-first and drag enemies along."},
 			{"name": "Shell Guard", "kind": "guard", "cd": 12.0, "radius": 2.0, "dur": 4.0, "front": true, "desc": "Front shield. Protects downed friends behind you."},
 			{"name": "Stampede", "kind": "stampede", "cd": 45.0, "dash": 20.0, "dmg": 80.0, "desc": "Unstoppable sprint that pulls the boss's attention."},
 		]},
@@ -38,7 +38,7 @@ const BUGS := {
 	"rolypoly": {"name": "Roly-Poly", "role": "tank", "health": 8.0, "speed": 4.0, "damage": 4.0, "help": 0.0,
 		"basic": "Bump", "reach": 2.4, "line_when": "ult", "lines": ["All aboard!", "Hop on, hold tight!", "Rolling out!"],
 		"abilities": [
-			{"name": "Roll Over", "kind": "roll", "cd": 7.0, "dash": 7.0, "dmg": 30.0, "desc": "Roll into enemies and knock them aside."},
+			{"name": "Roll Over", "kind": "roll", "cd": 7.0, "dash": 10.0, "dmg": 30.0, "desc": "Roll into enemies and knock them aside."},
 			{"name": "Curl Up", "kind": "guard", "cd": 13.0, "radius": 2.0, "dur": 3.5, "front": false, "desc": "Full guard over yourself and friends close by."},
 			{"name": "Fortress Ball", "kind": "ball", "cd": 45.0, "dash": 25.0, "dmg": 40.0, "dur": 5.0, "desc": "Become a rolling fortress. Friends press A to ride."},
 		]},
@@ -114,6 +114,14 @@ const SHARED := [
 	{"name": "Quick Legs", "kind": "legs", "cd": 14.0, "dur": 4.0, "desc": "Run much faster for a moment."},
 ]
 
+# health and damage scale every enemy; wait stretches the time between boss attacks.
+const DIFFICULTY_ORDER := ["easy", "medium", "hard"]
+const DIFFICULTY := {
+	"easy": {"name": "Easy", "health": 0.7, "damage": 0.65, "wait": 1.25},
+	"medium": {"name": "Medium", "health": 1.0, "damage": 1.0, "wait": 1.0},
+	"hard": {"name": "Hard", "health": 1.35, "damage": 1.35, "wait": 0.82},
+}
+
 # boss ratings out of 10
 const BOSS_ORDER := ["winter", "autumn", "dog", "mower"]
 const BOSSES := {
@@ -152,5 +160,5 @@ const MINIONS := {
 const POWERUPS := {
 	"nectar": {"name": "Nectar", "desc": "Full heal", "color": Color(1.0, 0.7, 0.2)},
 	"cap": {"name": "Bottle Cap", "desc": "Shield for 6 seconds", "color": Color(0.75, 0.8, 0.9)},
-	"sugar": {"name": "Sugar Rush", "desc": "Cooldowns ready, move faster", "color": Color(1.0, 0.5, 0.8)},
+	"sugar": {"name": "Sugar Rush", "desc": "Cooldowns ready, faster, ultimate charge", "color": Color(1.0, 0.5, 0.8)},
 }
