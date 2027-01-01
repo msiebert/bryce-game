@@ -1,0 +1,49 @@
+# Bug Backyard (working title)
+
+Co-op bug game for 1 to 4 players in split screen, made in Godot 4. Design notes are in [GAME_DESIGN.md](GAME_DESIGN.md).
+
+## Run
+
+```powershell
+godot --path .
+```
+
+For a quick trial with a short gathering phase (in seconds):
+
+```powershell
+godot --path . -- --prep=60
+```
+
+Press A on a controller (or Enter on the keyboard) to join.
+
+## Controls
+
+| Action | Controller | Keyboard |
+|---|---|---|
+| Move / camera | Left stick / right stick | WASD / arrows |
+| Basic attack | X (hold) | J |
+| First move / second move | RB / LB | K / L |
+| Shared move | RT | U |
+| Ultimate | Y | I |
+| Dodge | B | Space |
+| Use saved power-up | LT | Q |
+| Revive (hold) / hop on the Roly-Poly | A | E |
+| Pause | Start | Esc |
+
+One player can use the keyboard.
+
+## Tests
+
+Run from this folder. The test parts are independent and can run side by side.
+
+```powershell
+godot --headless --path . --fixed-fps 60 --script res://tests/smoke.gd -- --part=bugs
+```
+
+Use `--part=bosses` or `--part=rules` for the others, or leave `-- --part=...` off to run everything.
+
+Screenshots of the models and screens, saved to `%APPDATA%\Godot\app_userdata\Bug Backyard (working title)\shots` (add `-- --out=C:/some/folder` to choose another place):
+
+```powershell
+godot --path . --resolution 1600x900 --script res://tests/screenshots.gd
+```

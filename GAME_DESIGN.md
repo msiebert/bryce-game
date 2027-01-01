@@ -8,6 +8,7 @@ A co-op 3D game for up to 4 players, mixing the loop of Kirby Air Ride with the 
 
 - **Engine:** Godot 4
 - **Players:** up to 4, local split screen
+- **Camera:** third person, so you can see your character and abilities
 - **Input:** controller support
 - **Style:** co-op; players work together
 
@@ -24,6 +25,65 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 1. **Pick a character.** Each player chooses a bug at the start.
 2. **Gathering phase (5 to 7 minutes).** Players explore a small to medium map, defeat minions to level up, and collect loot and resources to improve their character.
 3. **Boss fight.** All players are brought into the same fight and try to beat the boss together.
+
+## Map (draft)
+
+A medium-sized backyard seen from a bug's size. Crossing it should take about 30 seconds.
+
+| Zone | Where | What it's like |
+|---|---|---|
+| Patio | Center | Start point and boss arena, open, with a few flowerpots for cover |
+| Flower bed | North | Tall stems and leaves to climb around, lots of aphids |
+| Tall grass | East | Hard to see through, good for ambushes, tougher minions |
+| Sandbox | South | Open dunes with buried loot |
+| Puddle and garden hose | West | Water to go around, with the hose as a bridge |
+
+## Bosses (draft)
+
+Each game picks one boss at random and never repeats the last one.
+
+| Boss | What it does | How the team beats it |
+|---|---|---|
+| Winter Storm Spirit | **Icicle Rain** (shadows show where), **Freezing Gust** (pushes bugs back unless blocked), **Whiteout** at low health | Tanks shield the team, then everyone cracks its ice armor |
+| Autumn Wraith | **Leaf Cyclone**, **Vanish** into the leaves, **Acorn Drop** | Watch for rustling leaves (a Firefly's light helps), then strike |
+| The Big Dog | **Pounce**, **Dig** (flings dirt), **Big Bark** (knocks bugs back) | Break its weak points on the paws and collar, and dodge the pounces |
+| The Lawnmower | **Charge** in lines, **Suction**, **Debris Spray** | Stay out of its path; when it overheats, smash the engine cover |
+
+Boss ratings, out of 10. Boss health should also scale with the number of players.
+
+| Boss | Health | Speed | Damage |
+|---|---|---|---|
+| Winter Storm Spirit | 8 | 5 | 7 |
+| Autumn Wraith | 7 | 8 | 6 |
+| The Big Dog | 9 | 7 | 7 |
+| The Lawnmower | 10 | 4 | 9 |
+
+## Minions (draft)
+
+Defeating minions in the gathering phase gives experience and loot.
+
+- **Aphids:** weak and found in groups, for quick experience.
+- **Beetle grubs:** tougher, and drop better loot.
+- **Wasps:** rare flying enemies with the biggest rewards.
+
+| Minion | Health | Speed | Damage | Experience |
+|---|---|---|---|---|
+| Aphid | 1 | 3 | 1 | Low |
+| Beetle grub | 4 | 2 | 3 | Medium |
+| Wasp | 3 | 8 | 5 | High |
+
+The three above appear in every match. Each boss also brings its own minions:
+
+| Boss | Minion | Health | Speed | Damage | Experience |
+|---|---|---|---|---|---|
+| Winter Storm Spirit | Snow flea | 2 | 7 | 2 | Low |
+| Winter Storm Spirit | Ice mite | 4 | 3 | 4 | Medium |
+| Autumn Wraith | Acorn weevil | 5 | 2 | 4 | Medium |
+| Autumn Wraith | Leafcutter ant | 3 | 5 | 3 | Medium |
+| The Big Dog | Flea | 2 | 9 | 2 | Low |
+| The Big Dog | Tick | 5 | 2 | 5 | High |
+| The Lawnmower | Angry ant | 3 | 6 | 4 | Medium |
+| The Lawnmower | Grass-clipping crawler | 4 | 4 | 3 | Medium |
 
 ## Characters and abilities
 
@@ -51,7 +111,16 @@ Players are bugs defending their home against a mythical enemy. It is a race aga
 
 ## Tutorial
 
-The game should have a tutorial, and it shouldn't be too long.
+The game should have a tutorial, and it shouldn't be too long. It teaches the controls.
+
+- A short tutorial level where each player practices moving, attacking, dodging and using their ultimate on a few practice aphids.
+- Button prompts show on screen.
+
+## Menus and polish
+
+- **Character select:** shows each bug's stat bars.
+- **Pause menu:** includes controller settings.
+- **Feedback:** simple sound effects and hit feedback, so combat doesn't feel flat.
 
 ## Champion abilities
 
@@ -89,6 +158,17 @@ Bugs in the same role don't share the same health; each trades it against someth
 | Spider | Support | 3.5 | 5 | 6 | Hits harder, moves slower |
 | Dragonfly | Support | 2.5 | 7 | 4 | Fastest support, most fragile |
 
+Healers and supports also get a healing or support rating, which makes up for their lower numbers above.
+
+| Bug | Healing or support |
+|---|---|
+| Ladybug | Healing 9 |
+| Honeybee | Healing 8 |
+| Luna Moth | Healing 7 |
+| Firefly | Support 8 |
+| Spider | Support 7 |
+| Dragonfly | Support 9 |
+
 ### Tanks
 
 Each tank has one blocking ability, one attack move and an ultimate. The block can shield a downed teammate while others revive them.
@@ -114,8 +194,8 @@ The Firefly's full kit is in its own section below.
 | Support | First move (locked) | Second move (locked) | Ultimate |
 |---|---|---|---|
 | Firefly | **Glow Mark** | **Lantern Trail** | **Flash Nova** |
-| Spider | **Silk Line:** pulls an ally out of danger | **Sticky Shot:** slows an enemy | **Web Trap:** a giant web that sticks or slows enemies so the team can pile on |
-| Dragonfly | **Eagle Eye:** reveals a boss's weak points | **Air Lift:** carries an ally to safety | **Whirlwind:** pulls enemies together so the team can hit them all |
+| Spider | **Silk Line:** yanks an aimed ally out of danger | **Sticky Shot:** slows an aimed enemy | **Web Trap:** a giant web that holds or slows everything in an area |
+| Dragonfly | **Eagle Eye:** shows a boss's weak points to the whole team | **Air Lift:** carries an ally to safety | **Whirlwind:** pulls enemies into one spot so the team can hit them all |
 
 ### Combos
 
@@ -138,8 +218,8 @@ Suggestions for other roles, not yet decided: tanks chain a hit into a block for
 | Healer | First move (locked) | Second move (locked) | Ultimate |
 |---|---|---|---|
 | Ladybug | **Dewdrop Shot:** an aimed heal for one ally, even far away | **Spot Spray:** a short cone of sticky droplets that damages and slows enemies | **Lucky Spots:** heals allies in a radius and revives downed ones (split below) |
-| Honeybee | **Honey Drop:** leaves a pool that heals allies standing in it | **Stinger Jab:** a quick poke that damages an enemy | **Hive Swarm:** a swarm of bees that heals allies and harasses enemies |
-| Luna Moth | **Moon Dust:** a cloud that heals allies over time | **Wing Gust:** pushes enemies away | **Moonlight Veil:** a large glow where allies take less damage and slowly heal |
+| Honeybee | **Honey Drop:** leaves a puddle that heals anyone on the team standing in it | **Stinger Jab:** a quick close-range poke | **Hive Swarm:** bees follow allies, healing them and stinging enemies |
+| Luna Moth | **Moon Dust:** puffs a cloud that heals over a few seconds | **Wing Gust:** blows enemies back | **Moonlight Veil:** a glowing dome where allies take less damage and slowly heal |
 
 **Lucky Spots** splits its healing by the Ladybug's own HP:
 
@@ -157,6 +237,52 @@ A flying support that attacks from the air and helps the team, rather than heali
 - **Lantern Trail** (locked): dashes through the air, leaving a glowing path that speeds up allies who touch it.
 - **Flash Nova** (ultimate): a burst of light that stuns nearby enemies and briefly makes the team's attacks hit harder.
 - **Flying:** dodges ground attacks but is weak to anti-air attacks.
+
+## Ability ranges (draft)
+
+Every ability has a limit, so nothing jumps across the whole map and play stays smooth. Distances are in bug lengths. For scale, the map is about 150 across and the boss arena about 30.
+
+"Reach" is how far away it can be used, "radius" is the size of the area it covers, and "dash" is how far the bug moves.
+
+| Bug | First move | Second move | Ultimate |
+|---|---|---|---|
+| Rhino Beetle | Horn Charge: dash 8 | Shell Guard: radius 2 | Stampede: dash 20 |
+| Goliath Beetle | Ground Pound: radius 4 | Bulwark: width 5 | Titan Stance: radius 15 |
+| Roly-Poly | Roll Over: dash 7 | Curl Up: radius 2 | Fortress Ball: dash 25 |
+| Stag Beetle | Pincer Grab: reach 3 | Fling: reach 12 | Titan Throw: reach 18, radius 4 |
+| Praying Mantis | Scythe Slash: reach 3 | Poised Strike: reach 3 | Thousand Cuts: reach 5 |
+| Hornet | Sting Rush: dash 10 | Frenzy: self only | War Buzz: self only |
+| Ladybug | Dewdrop Shot: reach 30 | Spot Spray: reach 6 | Lucky Spots: radius 12 |
+| Honeybee | Honey Drop: reach 12, radius 4 | Stinger Jab: reach 3 | Hive Swarm: radius 10 |
+| Luna Moth | Moon Dust: reach 10, radius 5 | Wing Gust: reach 8 | Moonlight Veil: radius 8 |
+| Firefly | Glow Mark: reach 20 | Lantern Trail: dash 12 | Flash Nova: radius 10 |
+| Spider | Silk Line: reach 15 | Sticky Shot: reach 15 | Web Trap: reach 15, radius 8 |
+| Dragonfly | Eagle Eye: reach 30 | Air Lift: reach 5, carries 15 | Whirlwind: reach 15, radius 7 |
+
+## Voice lines
+
+Bugs say lines that match what they are doing, such as using an ultimate, reviving a friend or getting low on health.
+
+- Only one bug talks at a time.
+- Each moment has a few different lines, with a short wait between them.
+- Subtitles show on that player's part of the split screen.
+
+Sample lines (draft):
+
+| Bug | When | Line |
+|---|---|---|
+| Rhino Beetle | Stampede | "Out of my way!" |
+| Goliath Beetle | Titan Stance | "Eyes on me, big guy." |
+| Roly-Poly | Fortress Ball | "All aboard!" |
+| Praying Mantis | Thousand Cuts | "Hold still. This won't take long." |
+| Stag Beetle | Titan Throw | "Catch!" |
+| Hornet | Low health | "Now I'm mad." |
+| Ladybug | Reviving a friend | "Up you get. Lucky you." |
+| Honeybee | Healing | "Sweet relief, coming up!" |
+| Luna Moth | Moonlight Veil | "Rest in the glow." |
+| Firefly | Glow Mark | "Found you!" |
+| Spider | Web Trap | "Stick around." |
+| Dragonfly | Eagle Eye | "Weak spot, right there!" |
 
 ## Scoring
 
@@ -194,6 +320,60 @@ Suggestions from brainstorming, to keep or drop.
 - **Bosses:** Frost Queen, Autumn Wraith, Storm Giant, hornet queen, giant spider, lawnmower
 - **Minions and loot:** aphids and mold as minions; nectar and bottle caps as loot
 - **Boss variety:** each match picks a different boss
+
+## Build choices (first playable)
+
+Choices made while building, where the notes above left something open. Any of them can be changed. Where possible they follow Kirby Air Ride's City Trial (free roaming, stat pickups, surprise events before a finale) and MOBAs (levels, cooldowns, clear roles, telegraphed attacks).
+
+**Basics**
+
+- Working title: **Bug Backyard**.
+- The gathering phase is 6 minutes by default (5 to 7 on the title screen).
+- Two players can pick the same bug.
+- Controls are listed in the [README](README.md).
+- Shared moves: **Pebble Toss** (ranged hit), **Second Wind** (self heal), **Quick Legs** (speed burst).
+- Each bug's ultimate is locked.
+
+**Numbers**
+
+- Health is 60 + 20 x the health rating. Speed is 3.8 + 0.42 x the speed rating.
+- Levels go to 8. Each adds 7% power and health and shortens cooldowns by 3%.
+- Nearby teammates share 70% of experience, so healers keep up.
+- Boss health is rating x 520 x (0.4 + 0.6 x players).
+
+**Gathering phase (City Trial inspired)**
+
+- The coming boss is hinted at as the match starts, and its minions appear in the yard.
+- A wave arrives every 55 seconds. Clearing it gives everyone a power-up.
+- Power-ups can be saved, up to 3: Nectar (full heal), Bottle Cap (shield), Sugar Rush (cooldowns ready and faster).
+- Seed pods break open for loot. Four stat patches raise power, cooldown speed, health or movement.
+- An event every 80 seconds or so: nectar rain, a golden beetle to catch, or a feast by the flower bed.
+- Sandbox mounds hide a stat patch and a power-up.
+
+**Combat (MOBA inspired)**
+
+- Attacks are marked on the ground before they land.
+- Boss weak points crack fastest from combos and while revealed. Breaking one slows the boss and makes it take more damage.
+- A team combo is different roles hitting the boss within 4 seconds: +30% damage for a short time.
+- Tank combo: basic attack, then the block. Healer combo: basic attack, then the first move. Front liner combos unlock at levels 2 and 4.
+- Lucky Spots shifts its split gradually as the Ladybug loses health.
+- The Autumn Wraith can be beaten without a Firefly.
+
+**Downed players**
+
+- In the gathering phase a bug gets back up after 8 seconds.
+- In the boss fight a friend has to revive it. A solo player gets one free recovery.
+
+**Polish**
+
+- All art and sounds are made in code.
+- Voice lines are subtitles with a chirp, three per bug. There are no recorded voices.
+- "Moth" became **Moth to a Flame**, given to whoever was downed most.
+
+**Not built yet**
+
+- Flower stems and leaves can't be climbed.
+- The water blocks every bug, flying ones included.
 
 ## Open questions
 
