@@ -406,7 +406,7 @@ Choices made while building, where the notes above left something open. Any of t
 - Controls are listed in the [README](README.md).
 - Shared moves: **Pebble Toss** (ranged hit), **Second Wind** (self heal), **Quick Legs** (speed burst).
 - Each bug's ultimate is locked.
-- Ultimates have no cooldown. They need a full charge bar, filled by dealing damage (1,800 from empty), healing (600) or tanking hits (600), plus a slow trickle (150 seconds). The charge carries into the boss fight.
+- Ultimates have no cooldown. They need a full charge bar, filled by dealing damage (1,800 from empty), healing (600) or tanking hits (600), plus a slow trickle (150 seconds). Being stronger doesn't fill it faster, and it never takes less than 35 seconds (26 with the Stink Baron's bonus). The charge carries into the boss fight.
 - Every ultimate has its own animation themed on the bug.
 
 **Numbers**

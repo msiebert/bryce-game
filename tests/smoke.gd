@@ -512,7 +512,7 @@ func _camps() -> void:
 		beast.take_hit(100.0, one)
 		var both: float = was - beast.hp
 		check(alone > 80.0 and both < alone * 0.6, "%s: one bug can take it alone, two meet a tougher one (%.0f, then %.0f)" % [zone, alone, both])
-		one.position = beast.home + Vector3(0, 0, beast.RING + 4.0)
+		one.position = beast.home + Vector3(0, 0, beast.RING + 4.0) * (-1.0 if beast.home.z > 0.0 else 1.0)  # away from the fence
 		two.position = one.position
 		await frames(2)
 		was = beast.hp

@@ -14,6 +14,7 @@ const Gear = preload("res://scripts/gear.gd")
 const ULT_DAMAGE := 1800.0
 const ULT_HEALING := 600.0
 const ULT_BLOCKED := 600.0
+const ULT_FASTEST := 35.0  # seconds to fill the bar, however much is going on
 const ULT_SECONDS := 150.0  # a slow trickle, so nobody is ever stuck
 
 # A jump peaks about 2.6 up: enough for every rock and twig in the yard.
@@ -38,6 +39,7 @@ var ability_list: Array = []  # [move 1, move 2, shared, ultimate]
 var cooldowns := [0.0, 0.0, 0.0, 0.0]
 var mended := 0.0  # healing had lately; the more, the less the next one does
 var ult_charge := 0.0  # 0 to 1; the ultimate needs a full bar
+var ult_stored := 0.0  # charge earned, on its way into the bar
 var ult_lock := 0.0  # no charging while an ultimate is still going
 var fov_kick := 0.0
 var _counted := {"damage": 0.0, "healing": 0.0, "blocked": 0.0}
@@ -316,18 +318,25 @@ func _tick_timers(delta: float) -> void:
 			Abilities.flurry_hit(self)
 
 
-## Fills the ultimate bar from what this bug has done since the last step.
+## Fills the ultimate bar from what this bug has done since the last step. Being
+## stronger doesn't fill it faster, and a big moment trickles in rather than
+## filling it at once.
 func _charge_ultimate(delta: float) -> void:
 	mended = maxf(0.0, mended - max_hp * 0.05 * delta)
 	var gained := delta / ULT_SECONDS
 	for stat in [["damage", ULT_DAMAGE], ["healing", ULT_HEALING], ["blocked", ULT_BLOCKED]]:
-		gained += maxf(0.0, score[stat[0]] - _counted[stat[0]]) / stat[1]
+		gained += maxf(0.0, score[stat[0]] - _counted[stat[0]]) / stat[1] / growth()
 		_counted[stat[0]] = score[stat[0]]
+	var fastest := delta / ULT_FASTEST
 	if game.boons.has("spirit"):
 		gained *= 1.35
+		fastest *= 1.35
 	ult_lock -= delta
 	if ult_lock <= 0.0 and not downed and game.state != "results":
-		add_charge(minf(gained, 0.25))
+		ult_stored = minf(ult_stored + gained, 0.3)
+		var flow := minf(ult_stored, fastest)
+		ult_stored -= flow
+		add_charge(flow)
 
 
 func add_charge(amount: float) -> void:
@@ -411,6 +420,7 @@ func try_ability(slot: int) -> bool:
 		chain.clear()
 	if slot == 3:
 		ult_charge = 0.0
+		ult_stored = 0.0
 		ult_lock = UltFx.duration(ability)
 		fov_kick = 1.0
 		UltFx.play(self, ability)
