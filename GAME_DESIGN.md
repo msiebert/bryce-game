@@ -359,7 +359,7 @@ At the end, the game shows how many points each player got.
 
 - One point system where useful actions earn points, so support players can compete with damage dealers.
 - Tracks damage, and also teamwork such as healing and assists.
-- Each class scores best for its own job. Front liners do about twice the damage of tanks and healers; tanks earn triple points for what they block; healing is worth a point each.
+- Each class scores best for its own job. Front liners do about twice the damage of tanks and healers; tanks earn triple points for what they block; healing is worth a point and a quarter each.
 - Also: 60 for an assist, 200 for a revive, 25 for a combo, and a little for each ability used (more for supports).
 
 Suggestions, not yet decided:
@@ -406,13 +406,14 @@ Choices made while building, where the notes above left something open. Any of t
 - Controls are listed in the [README](README.md).
 - Shared moves: **Pebble Toss** (ranged hit), **Second Wind** (self heal), **Quick Legs** (speed burst).
 - Each bug's ultimate is locked.
-- Ultimates have no cooldown. They need a full charge bar, filled by dealing damage (1,800 from empty), healing (700) or tanking hits (600), plus a slow trickle (150 seconds). The charge carries into the boss fight.
+- Ultimates have no cooldown. They need a full charge bar, filled by dealing damage (1,800 from empty), healing (600) or tanking hits (600), plus a slow trickle (150 seconds). The charge carries into the boss fight.
 - Every ultimate has its own animation themed on the bug.
 
 **Numbers**
 
 - Health is 60 + 20 x the health rating. Speed is 3.8 + 0.42 x the speed rating.
 - Levels go to 8. Each adds 7% power and health and shortens cooldowns by 3%.
+- Healing grows slower than damage, and healing the same bug over and over does less each time, down to half, until it has had a rest. So a healer saves a team that dodges, but can't carry one that stands in every attack.
 - Nearby teammates share 70% of experience, so healers keep up.
 - Boss health is rating x 800, and each extra player adds 320% of that, 45% more damage and 12% shorter waits. It also grows with the team's power, and boss damage with 70% of the team's extra health, so a maxed team still gets a real fight. A team of only healers meets a smaller boss.
 - A boss gets angry at half health, and calls its bugs for help at two thirds and one third.
@@ -426,7 +427,7 @@ Choices made while building, where the notes above left something open. Any of t
 
 - The coming boss is hinted at as the match starts, and its minions appear in the yard.
 - A wave arrives every 55 seconds. Clearing it gives everyone a power-up.
-- Power-ups can be saved, up to 3: Nectar (full heal), Bottle Cap (shield), Sugar Rush (cooldowns ready and faster).
+- Power-ups can be saved, up to 3: Nectar (heals 60%), Bottle Cap (shield), Sugar Rush (cooldowns ready and faster).
 - Each area restocks its breakables through the match. Four stat patches raise power, cooldown speed, health or movement. It takes 30 of one kind to fill its bar, so nobody fills them all early.
 - An event about every 100 seconds, so about three a match. None repeats until all eighteen have been, even across matches: nectar rain, a golden beetle, a feast, falling fruit, fog, giant bugs, a springy lawn, a jackpot, a race, buried treasure, double experience, and:
 

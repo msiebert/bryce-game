@@ -66,23 +66,23 @@ const BUGS := {
 	"ladybug": {"name": "Ladybug", "role": "healer", "health": 7.0, "speed": 5.0, "damage": 3.0, "help": 9.0,
 		"basic": "Bonk", "reach": 2.4, "line_when": "revive", "lines": ["Up you get. Lucky you.", "Back on your feet.", "Not today, friend."],
 		"abilities": [
-			{"name": "Dewdrop Shot", "kind": "healshot", "cd": 4.0, "reach": 30.0, "heal": 55.0, "desc": "Lob healing at a friend, even far away."},
+			{"name": "Dewdrop Shot", "kind": "healshot", "cd": 4.0, "reach": 30.0, "heal": 50.0, "desc": "Lob healing at a friend, even far away."},
 			{"name": "Spot Spray", "kind": "cone", "cd": 7.0, "reach": 6.0, "dmg": 25.0, "desc": "Sticky droplets damage and slow."},
-			{"name": "Lucky Spots", "kind": "lucky", "cd": 45.0, "radius": 12.0, "heal": 120.0, "desc": "Team heal and revive. Heals you more when hurt."},
+			{"name": "Lucky Spots", "kind": "lucky", "cd": 45.0, "radius": 12.0, "heal": 110.0, "desc": "Team heal and revive. Heals you more when hurt."},
 		]},
 	"honeybee": {"name": "Honeybee", "role": "healer", "health": 6.5, "speed": 6.0, "damage": 3.0, "help": 8.0,
 		"basic": "Buzz bump", "reach": 2.4, "line_when": "heal", "lines": ["Sweet relief, coming up!", "Have some honey!", "Patched up and sweet."],
 		"abilities": [
-			{"name": "Honey Drop", "kind": "honey", "cd": 9.0, "reach": 12.0, "radius": 4.0, "heal": 14.0, "dur": 6.0, "desc": "Puddle that heals friends in it."},
+			{"name": "Honey Drop", "kind": "honey", "cd": 9.0, "reach": 12.0, "radius": 4.0, "heal": 13.0, "dur": 6.0, "desc": "Puddle that heals friends in it."},
 			{"name": "Stinger Jab", "kind": "jab", "cd": 3.0, "reach": 3.0, "dmg": 35.0, "desc": "Quick close poke."},
-			{"name": "Hive Swarm", "kind": "swarm", "cd": 45.0, "radius": 10.0, "heal": 14.0, "dmg": 12.0, "dur": 8.0, "desc": "Bees follow you, healing and stinging."},
+			{"name": "Hive Swarm", "kind": "swarm", "cd": 45.0, "radius": 10.0, "heal": 13.0, "dmg": 12.0, "dur": 8.0, "desc": "Bees follow you, healing and stinging."},
 		]},
 	"luna": {"name": "Luna Moth", "role": "healer", "health": 7.5, "speed": 4.0, "damage": 2.0, "help": 7.0,
 		"basic": "Flutter slap", "reach": 2.4, "line_when": "ult", "lines": ["Rest in the glow.", "Hush now, stay close.", "The moon's got you."],
 		"abilities": [
-			{"name": "Moon Dust", "kind": "cloud", "cd": 8.0, "reach": 10.0, "radius": 5.0, "heal": 16.0, "dur": 4.0, "desc": "Cloud that heals over a few seconds."},
+			{"name": "Moon Dust", "kind": "cloud", "cd": 8.0, "reach": 10.0, "radius": 5.0, "heal": 15.0, "dur": 4.0, "desc": "Cloud that heals over a few seconds."},
 			{"name": "Wing Gust", "kind": "gust", "cd": 9.0, "reach": 8.0, "dmg": 20.0, "desc": "Blow enemies back."},
-			{"name": "Moonlight Veil", "kind": "veil", "cd": 45.0, "radius": 8.0, "heal": 12.0, "dur": 8.0, "desc": "Dome of safety and slow healing."},
+			{"name": "Moonlight Veil", "kind": "veil", "cd": 45.0, "radius": 8.0, "heal": 11.0, "dur": 8.0, "desc": "Dome of safety and slow healing."},
 		]},
 	"firefly": {"name": "Firefly", "role": "support", "health": 3.0, "speed": 6.0, "damage": 5.0, "help": 8.0,
 		"basic": "Light bolt", "reach": 12.0, "ranged": true, "flying": true, "line_when": "first", "lines": ["Found you!", "Lighting you up!", "Nowhere to hide!"],
@@ -110,7 +110,7 @@ const BUGS := {
 # The third basic ability, picked on the select screen.
 const SHARED := [
 	{"name": "Pebble Toss", "kind": "pebble", "cd": 6.0, "reach": 14.0, "dmg": 35.0, "desc": "Throw a pebble from range."},
-	{"name": "Second Wind", "kind": "wind", "cd": 18.0, "heal": 45.0, "desc": "Heal yourself."},
+	{"name": "Second Wind", "kind": "wind", "cd": 18.0, "heal": 40.0, "desc": "Heal yourself."},
 	{"name": "Quick Legs", "kind": "legs", "cd": 14.0, "dur": 4.0, "desc": "Run much faster for a moment."},
 ]
 
@@ -248,7 +248,7 @@ const EVENTS := {
 }
 
 const POWERUPS := {
-	"nectar": {"name": "Nectar", "desc": "Full heal", "color": Color(1.0, 0.7, 0.2)},
+	"nectar": {"name": "Nectar", "desc": "Big heal", "color": Color(1.0, 0.7, 0.2)},
 	"cap": {"name": "Bottle Cap", "desc": "Shield for 6 seconds", "color": Color(0.75, 0.8, 0.9)},
 	"sugar": {"name": "Sugar Rush", "desc": "Cooldowns ready, faster, ultimate charge", "color": Color(1.0, 0.5, 0.8)},
 }

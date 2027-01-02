@@ -12,7 +12,7 @@ const Gear = preload("res://scripts/gear.gd")
 
 # How much of each it takes to fill the ultimate bar from empty.
 const ULT_DAMAGE := 1800.0
-const ULT_HEALING := 700.0
+const ULT_HEALING := 600.0
 const ULT_BLOCKED := 600.0
 const ULT_SECONDS := 150.0  # a slow trickle, so nobody is ever stuck
 
@@ -36,6 +36,7 @@ var info: Dictionary
 var role := "front"
 var ability_list: Array = []  # [move 1, move 2, shared, ultimate]
 var cooldowns := [0.0, 0.0, 0.0, 0.0]
+var mended := 0.0  # healing had lately; the more, the less the next one does
 var ult_charge := 0.0  # 0 to 1; the ultimate needs a full bar
 var ult_lock := 0.0  # no charging while an ultimate is still going
 var fov_kick := 0.0
@@ -197,7 +198,8 @@ func growth() -> float:
 
 
 func help_scale() -> float:
-	return (0.5 + info.help * 0.08) * (1.0 + 0.07 * (level - 1) + power_bonus) * _might()
+	# Grows slower than damage, or a full-grown healer makes the team unbeatable.
+	return (0.5 + info.help * 0.08) * (1.0 + 0.05 * (level - 1) + power_bonus * 0.7) * _might()
 
 
 func _might() -> float:
@@ -316,6 +318,7 @@ func _tick_timers(delta: float) -> void:
 
 ## Fills the ultimate bar from what this bug has done since the last step.
 func _charge_ultimate(delta: float) -> void:
+	mended = maxf(0.0, mended - max_hp * 0.05 * delta)
 	var gained := delta / ULT_SECONDS
 	for stat in [["damage", ULT_DAMAGE], ["healing", ULT_HEALING], ["blocked", ULT_BLOCKED]]:
 		gained += maxf(0.0, score[stat[0]] - _counted[stat[0]]) / stat[1]
@@ -955,13 +958,17 @@ func revive(fraction: float) -> void:
 	game.sfx.play("revive")
 
 
-## Heals this bug; `healer` gets the credit.
+## Heals this bug; `healer` gets the credit. Healing that comes again and again
+## does less and less, down to half, until the bug has had a rest from it.
 func heal(amount: float, healer: Node) -> void:
 	if downed or hp >= max_hp:
 		return
+	if healer:
+		amount *= 1.0 - 0.5 * clampf(mended / max_hp, 0.0, 1.0)
 	var gained := minf(amount, max_hp - hp)
 	hp += gained
 	if healer:
+		mended += gained
 		healer.score.healing += gained
 	if gained >= 8.0:
 		Fx.text(get_parent(), position, "+%d" % int(gained), Color(0.45, 1.0, 0.5), 52)
@@ -970,7 +977,7 @@ func heal(amount: float, healer: Node) -> void:
 func dealt_damage(target: Node3D, amount: float, _combo: bool) -> void:
 	score.damage += amount
 	if charms.has("fang"):
-		heal(amount * 0.08, null)
+		heal(amount * 0.05, null)
 	if target.is_boss and info.line_when == "first":
 		say(20.0)
 
@@ -1110,7 +1117,7 @@ func use_powerup() -> void:
 	var kind: String = powerups.pop_front()
 	match kind:
 		"nectar":
-			heal(max_hp, self)
+			heal(max_hp * 0.6, null)
 		"cap":
 			shield_time = 6.0
 			Fx.ring(get_parent(), position, 2.0, Color(0.8, 0.85, 1.0), 0.8)
@@ -1125,5 +1132,5 @@ func use_powerup() -> void:
 func total_score() -> int:
 	# Each class scores best for its own job: front liners hit, tanks block.
 	return int(score.damage * (0.8 if role == "front" else 1.0)
-			+ score.healing + score.blocked * (3.0 if role == "tank" else 1.2)
+			+ score.healing * 1.25 + score.blocked * (3.0 if role == "tank" else 1.2)
 			+ score.assists * 60 + score.revives * 200 + score.combos * 25 + score.casts * (6 if role == "support" else 2))

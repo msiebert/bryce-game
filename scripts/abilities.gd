@@ -378,7 +378,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 						Fx.ring(world, ally.position, 2.5, Color(1.0, 0.5, 0.45))
 					elif combo == "dew":
 						var pool := zone(p, ally.position, 3.5, 5.0, 0.6, Color(0.5, 0.95, 1.0, 0.4))
-						pool.on_tick = _heal_tick(p, 7.0)
+						pool.on_tick = _heal_tick(p, 6.0)
 					elif combo == "pulse":
 						for a in allies_within(p, ally.position, 5.0):
 							a.heal(amount * 0.4, p)
@@ -422,7 +422,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 						e.take_hit(9.0 * p.power_scale(), p, true)
 			elif combo == "pulse":
 				for a in allies_within(p, to, ability.radius + 2.0):
-					a.heal(25.0 * p.help_scale(), p)
+					a.heal(22.0 * p.help_scale(), p)
 			sfx.play("honey")
 		"jab":
 			var target := aim_enemy(p, ability.reach)
@@ -458,7 +458,7 @@ static func cast(p, ability: Dictionary, combo: String) -> bool:
 			z.on_tick = _heal_tick(p, ability.heal)
 			if combo == "pulse":
 				for a in allies_within(p, to, ability.radius + 2.0):
-					a.heal(25.0 * p.help_scale(), p)
+					a.heal(22.0 * p.help_scale(), p)
 			sfx.play("dust")
 		"gust":
 			var target := aim_enemy(p, ability.reach)
