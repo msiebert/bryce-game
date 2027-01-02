@@ -48,7 +48,7 @@ func pitch(where := "") -> void:
 	game.enemies.append(guardian)
 	_mark_out(spot, guardian.camp.color)
 	guardian.call_help(3)
-	game.banner("CAMP: %s is at %s! Bring the whole team." % [guardian.camp.name, zone.name], 5.0)
+	game.banner("CAMP: %s is at %s! Take it alone or together." % [guardian.camp.name, zone.name], 5.0)
 	game.sfx.play("wave", 0.8)
 
 

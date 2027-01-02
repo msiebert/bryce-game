@@ -440,7 +440,7 @@ Choices made while building, where the notes above left something open. Any of t
 | Tiny bugs | Everyone is small, quick and harder to hurt |
 | Hold the hill | Standing in the ring pays out every 5 seconds, and brings more bugs |
 
-- **Camps** need the whole team. One guardian at a time digs in, in one of eight areas, and hits on it barely count until every standing player is inside its ring. A guardian grows with the team too, calls for help three times, and below half health follows each slam with another. Beating it gives everyone a bonus for the rest of the match, boss included:
+- **Camps** can be taken alone or together. One guardian at a time digs in, in one of eight areas. It is only as tough as whoever came to fight it, so a bug by itself meets a smaller fight than a full team. Hits count as long as somebody is inside its ring, and computer teammates try to stay in it. A guardian grows with the team's power too, calls for help three times, and below half health follows each slam with another. Beating it gives everyone a bonus for the rest of the match, boss included:
 
 | Camp | Guardian | Bonus |
 |---|---|---|

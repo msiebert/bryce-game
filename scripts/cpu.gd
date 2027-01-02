@@ -74,6 +74,8 @@ func poll() -> void:
 			_now["interact"] = true
 	elif _foe:
 		goal = _fight(_foe)
+		if goal != Vector3.INF and _foe.has_method("in_ring"):
+			goal = _foe.home + (goal - _foe.home).limit_length(_foe.RING - 1.5)
 	elif leader:
 		goal = _keep_up(leader, delta)
 		near_enough = 1.5
@@ -111,7 +113,8 @@ func _pick_foe(leader: Node3D) -> Node3D:
 	for e in game.targets():
 		var d: float = _gap(e.position) - e.radius
 		if e.is_boss:
-			if e.has_method("in_ring") and not (leader and e.in_ring(leader)):
+			# Goes to a camp with its leader, and sees it through if either steps out to dodge.
+			if e.has_method("in_ring") and not (leader and (e.in_ring(leader) or e == _foe and e.close_by(leader))):
 				continue
 			d -= 3.0
 		elif e.info.get("static", false) or e.info.get("calm", false) and e.roused <= 0.0 or absf(e.position.y - me.position.y) > 3.0:
@@ -146,9 +149,15 @@ func _in_danger(delta: float) -> bool:
 	if _scared < _nerve:
 		return false
 	var turn := randf() * TAU
-	for reach in [2.5, 4.5, 7.0, 10.0, 13.0]:
+	var tries := 0
+	var ringed: bool = _foe != null and _foe.has_method("in_ring")
+	# At a camp, somewhere inside the ring if there is anywhere.
+	for reach in [2.5, 4.5, 7.0, 10.0, 13.0, 2.5, 4.5, 7.0, 10.0, 13.0] if ringed else [2.5, 4.5, 7.0, 10.0, 13.0]:
+		tries += 1
 		for i in 12:
 			var spot: Vector3 = me.position + Vector3(cos(turn + i * TAU / 12.0), 0, sin(turn + i * TAU / 12.0)) * reach
+			if ringed and tries <= 5 and not _foe.in_ring_at(spot):
+				continue
 			if not _covered(spot) and (not game.boss or Vector2(spot.x, spot.z).length() < 26.0):
 				if _flee == Vector3.ZERO or _covered(_flee) or _gap(_flee) < 0.8 or _gap(_flee) > 16.0:
 					_flee = spot

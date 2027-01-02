@@ -183,9 +183,9 @@ func humans() -> Array:
 
 
 ## How strong the team counts as. Computer teammates count for about half.
-func team_size() -> float:
+func team_size(who := players) -> float:
 	var all := 0.0
-	for p in players:
+	for p in who:
 		all += 0.55 if p.cpu else 1.0
 	return all
 
@@ -199,9 +199,9 @@ func team_growth() -> float:
 
 
 ## Below 1 for a team with nobody who hits hard, such as a healer alone.
-func team_bite() -> float:
+func team_bite(who := players) -> float:
 	var best := 0.0
-	for p in players:
+	for p in who:
 		best = maxf(best, 0.05 + p.info.damage * 0.15)
 	return clampf(best / 1.1, 0.45, 1.0)
 

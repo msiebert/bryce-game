@@ -1,15 +1,17 @@
 extends "res://scripts/striker.gd"
-## The giant bug that holds a camp. While any of the team is missing from its
-## ring it shrugs off most of every hit, so everybody has to come.
+## The giant bug that holds a camp. It is as tough as whoever came to fight it, so
+## one bug can take it alone. Hits only count while somebody stands in its ring.
 
 const RING := 13.0
+const NEARBY := 25.0  # a bug this close to the middle has come to fight
 const S = preload("res://scripts/shapes.gd")
 
 var camp: Dictionary  # its entry in Data.CAMPS
 var zone: Dictionary
 var home := Vector3.ZERO
 var here := 0  # players in the ring
-var needed := 1
+var crowd := 1.0  # how many players it is fighting; computer ones count for about half
+var bite := 1.0  # how hard the best of them hits
 var busy := 0.0
 var attack_wait := 2.5
 var attacks := 0
@@ -37,11 +39,10 @@ func setup_guardian(p_game: Node, p_zone: Dictionary, spot: Vector3) -> void:
 	position = spot
 	radius = info.size
 	var mode: Dictionary = Data.DIFFICULTY[game.difficulty]
-	var extra: float = game.team_size() - 1.0
 	var threat: float = game.threat()
-	max_hp = 3200.0 * game.team_bite() * (1.0 + 1.3 * extra) * (1.0 + 0.25 * threat) * (1.0 + 0.85 * (game.team_growth() - 1.0)) * mode.health
+	max_hp = 3200.0 * (1.0 + 0.25 * threat) * (1.0 + 0.85 * (game.team_growth() - 1.0)) * mode.health
 	hp = max_hp
-	power = 36.0 * (1.0 + 0.3 * threat) * (1.0 + 0.7 * (game.team_toughness() - 1.0)) * (1.0 + 0.15 * extra) * mode.damage
+	power = 36.0 * (1.0 + 0.3 * threat) * (1.0 + 0.7 * (game.team_toughness() - 1.0)) * mode.damage
 	pace = mode.pace
 	model = Models.minion(id, info.color.lerp(camp.color, 0.3), info.size)
 	add_child(model)
@@ -72,7 +73,15 @@ func body_height() -> float:
 
 
 func in_ring(p: Node3D) -> bool:
-	return Vector2(p.position.x - home.x, p.position.z - home.z).length() <= RING
+	return in_ring_at(p.position)
+
+
+func close_by(p: Node3D) -> bool:
+	return Vector2(p.position.x - home.x, p.position.z - home.z).length() <= NEARBY
+
+
+func in_ring_at(at: Vector3) -> bool:
+	return Vector2(at.x - home.x, at.z - home.z).length() <= RING
 
 
 func _physics_process(delta: float) -> void:
@@ -85,7 +94,7 @@ func _physics_process(delta: float) -> void:
 	var standing: Array = game.standing_players()
 	var close := standing.filter(in_ring)
 	here = close.size()
-	needed = maxi(1, standing.size())
+	_size_up(delta)
 	_said -= delta
 	root_time -= delta
 	var busy_now := busy > 0.0
@@ -123,6 +132,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _attack(target: Node3D, close: Array) -> void:
+	var power := self.power * (1.0 + 0.15 * (crowd - 1.0))
 	attacks += 1
 	attack_wait = 1.5 if hp > max_hp * 0.5 else 1.0
 	match attacks % 4:
@@ -182,13 +192,23 @@ func _attack(target: Node3D, close: Array) -> void:
 	game.sfx.play("swat", 0.7)
 
 
-## Everyone here: full damage. Anyone missing: mostly wasted.
+## Matches itself to whoever is near: at once when they come, slowly when they
+## leave, so nobody wins by stepping out for a moment.
+func _size_up(delta: float) -> void:
+	var near: Array = game.players.filter(close_by)
+	if near.is_empty():
+		return
+	crowd = maxf(maxf(1.0, game.team_size(near)), crowd - 0.3 * delta)
+	bite = game.team_bite(near)
+
+
+## Somebody in the ring: full damage. Nobody: mostly wasted.
 func guard() -> float:
-	return 1.0 if here >= needed else 0.1 + 0.3 * here / needed
+	return 1.0 if here > 0 else 0.1
 
 
 func vulnerability() -> float:
-	return super.vulnerability() * guard()
+	return super.vulnerability() * guard() / (bite * (1.0 + 1.3 * (crowd - 1.0)))
 
 
 func take_hit(amount: float, attacker: Node, combo := false) -> void:
@@ -196,11 +216,11 @@ func take_hit(amount: float, attacker: Node, combo := false) -> void:
 		return
 	if guard() < 1.0 and _said <= 0.0:
 		_said = 1.6
-		Fx.text(get_parent(), position + Vector3(0, 2.5, 0), "GUARDED! %d of %d here" % [here, needed], Color(0.6, 0.8, 1.0), 64)
+		Fx.text(get_parent(), position + Vector3(0, 2.5, 0), "GUARDED! Step into the ring", Color(0.6, 0.8, 1.0), 64)
 	super.take_hit(amount, attacker, combo)
 	if alive() and _helpers > 0 and hp < max_hp * 0.25 * _helpers:
 		_helpers -= 1
-		call_help(2 + game.players.size())
+		call_help(2 + roundi(crowd))
 
 
 func call_help(count: int) -> void:

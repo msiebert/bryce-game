@@ -510,7 +510,16 @@ func _camps() -> void:
 		await frames(2)
 		was = beast.hp
 		beast.take_hit(100.0, one)
-		check(was - beast.hp > alone * 3.0, "%s: hits land properly once everyone is there (%.0f, then %.0f)" % [zone, alone, was - beast.hp])
+		var both: float = was - beast.hp
+		check(alone > 80.0 and both < alone * 0.6, "%s: one bug can take it alone, two meet a tougher one (%.0f, then %.0f)" % [zone, alone, both])
+		one.position = beast.home + Vector3(0, 0, beast.RING + 4.0)
+		two.position = one.position
+		await frames(2)
+		was = beast.hp
+		beast.take_hit(100.0, one)
+		check(was - beast.hp < both * 0.3, "%s: hits from outside the ring hardly count" % zone)
+		one.position = game.yard.push_out(beast.home + Vector3(0, 0, 6), 1.0, false)
+		two.position = game.yard.push_out(beast.home + Vector3(3, 0, 6), 1.0, false)
 		var hurt := 0.0
 		for i in 600:
 			var before: float = one.hp + two.hp

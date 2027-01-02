@@ -58,7 +58,7 @@ func _draw_event(middle: float) -> void:
 	_write(words, Vector2(middle, 91), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, wide)
 
 
-## The guardian's health while anybody is fighting it, and who is missing.
+## The guardian's health while anybody is fighting it, and how many are.
 func _draw_camp(middle: float) -> void:
 	var beast = game.camps.guardian
 	if not is_instance_valid(beast) or not beast.alive() or beast.here == 0:
@@ -66,13 +66,12 @@ func _draw_camp(middle: float) -> void:
 	var top := 104.0 if game.events.kind != "" else 72.0
 	var wide := 380.0
 	var at := Vector2(middle - wide / 2.0 - 8, top)
-	var all_here: bool = beast.here >= beast.needed
 	_slab(at, Vector2(wide + 12, 50), DARK)
 	_write(beast.info.name.trim_prefix("the ").to_upper(), at + Vector2(18, 21), 19, beast.camp.color.lightened(0.3))
-	var words := "TEAM %d/%d" % [beast.here, beast.needed] if all_here else "TEAM %d/%d: GUARDED" % [beast.here, beast.needed]
-	_write(words, at + Vector2(wide, 21), 17, Color(0.5, 1.0, 0.55) if all_here else Color(1.0, 0.6, 0.35), HORIZONTAL_ALIGNMENT_RIGHT, 200)
+	var words := "%d IN THE RING" % beast.here
+	_write(words, at + Vector2(wide, 21), 17, Color(0.5, 1.0, 0.55), HORIZONTAL_ALIGNMENT_RIGHT, 200)
 	_slab(at + Vector2(10, 29), Vector2(wide - 14, 12), Color(0, 0, 0, 0.6))
-	_slab(at + Vector2(10, 29), Vector2((wide - 14) * clampf(beast.hp / beast.max_hp, 0.0, 1.0), 12), Color(0.95, 0.3, 0.2) if all_here else Color(0.5, 0.6, 0.75))
+	_slab(at + Vector2(10, 29), Vector2((wide - 14) * clampf(beast.hp / beast.max_hp, 0.0, 1.0), 12), Color(0.95, 0.3, 0.2))
 
 
 ## What the team has won from camps, top left.
